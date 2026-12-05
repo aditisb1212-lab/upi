@@ -1,0 +1,35 @@
+{
+  "dataset_rows": 4000,
+  "test_rows": 800,
+  "scam_rate_percent": 38.0,
+  "accuracy": 100.0,
+  "precision": 100.0,
+  "recall": 100.0,
+  "f1_score": 100.0,
+  "roc_auc": 100.0,
+  "confusion_matrix": [
+    [
+      496,
+      0
+    ],
+    [
+      0,
+      304
+    ]
+  ],
+  "structural_features": [
+    "is_upi_scheme",
+    "is_http_url",
+    "has_ip_address",
+    "has_url_shortener",
+    "has_suspicious_tld",
+    "has_amount",
+    "amount_value",
+    "has_sign",
+    "has_mcc",
+    "suspicious_keyword_count",
+    "vpa_digit_ratio",
+    "vpa_brand_mismatch",
+    "payload_length"
+  ]
+}

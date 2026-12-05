@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UPI Fraud Shield · AI/ML + Fake QR Alerts + Blockchain</title>
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --card: #131a2e;
+      --card-2: #1a2340;
+      --border: #263154;
+      --text: #e6ecff;
+      --muted: #9aa7cc;
+      --accent: #7c5cff;
+      --accent-2: #00d4ff;
+      --safe: #10b981;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+    body { background: radial-gradient(circle at top right, #1b1742, var(--bg) 55%); color: var(--text); min-height: 100vh; }
+    header {
+      padding: 18px 28px;
+      border-bottom: 1px solid var(--border);
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+      background: rgba(11, 16, 32, 0.9); backdrop-filter: blur(10px); position: sticky; top: 0; z-index: 20;
+    }
+    .brand h1 { font-size: 1.25rem; font-weight: 700; display: flex; align-items: center; gap: 10px; }
+    .brand p { font-size: 0.82rem; color: var(--muted); margin-top: 2px; }
+    .badge { padding: 5px 11px; border-radius: 999px; font-size: 0.78rem; font-weight: 600; border: 1px solid var(--border); background: var(--card); }
+    .badge.ok { color: var(--safe); border-color: rgba(16,185,129,0.4); background: rgba(16,185,129,0.1); }
+    .badge.bad { color: var(--danger); border-color: rgba(239,68,68,0.5); background: rgba(239,68,68,0.14); }
+    .container { max-width: 1280px; margin: 0 auto; padding: 22px; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-bottom: 20px; }
+    .kpi { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 16px; }
+    .kpi .label { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .kpi .val { font-size: 1.65rem; font-weight: 700; margin-top: 6px; }
+    .tabs { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 18px; }
+    .tab-btn {
+      padding: 10px 18px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--card); color: var(--muted); cursor: pointer; font-weight: 600; transition: 0.2s;
+    }
+    .tab-btn.active { background: linear-gradient(135deg, var(--accent), #5238d4); color: #fff; border-color: transparent; }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    .grid-2 { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 18px; }
+    @media (max-width: 920px) { .grid-2 { grid-template-columns: 1fr; } }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 18px; margin-bottom: 16px; }
+    .card h2 { font-size: 1.05rem; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+    label { display: block; font-size: 0.82rem; color: var(--muted); margin: 10px 0 4px; }
+    input, select, textarea {
+      width: 100%; padding: 9px 12px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--bg); color: var(--text); font-size: 0.92rem;
+    }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .btn {
+      padding: 10px 16px; border-radius: 9px; border: none; cursor: pointer; font-weight: 600;
+      background: linear-gradient(135deg, var(--accent), #5b3df5); color: #fff; transition: 0.15s;
+    }
+    .btn:hover { opacity: 0.92; }
+    .btn-secondary { background: var(--card-2); border: 1px solid var(--border); color: var(--text); }
+    .btn-danger { background: linear-gradient(135deg, #ef4444, #b91c1c); }
+    .btn-safe { background: linear-gradient(135deg, #10b981, #047857); }
+    .alert-box {
+      padding: 16px; border-radius: 12px; border: 1px solid var(--border); margin-top: 12px;
+      animation: fadeIn 0.25s ease;
+    }
+    .alert-CRITICAL { background: rgba(239, 68, 68, 0.16); border-color: var(--danger); box-shadow: 0 0 24px rgba(239,68,68,0.22); }
+    .alert-WARNING { background: rgba(245, 158, 11, 0.14); border-color: var(--warn); }
+    .alert-SAFE, .alert-LOW { background: rgba(16, 185, 129, 0.14); border-color: var(--safe); }
+    .alert-HIGH { background: rgba(239, 68, 68, 0.14); border-color: var(--danger); }
+    .sample-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 10px; margin-top: 10px; }
+    .sample-card {
+      background: var(--card-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px; text-align: center;
+    }
+    .sample-card img { width: 110px; height: 110px; background: #fff; padding: 4px; border-radius: 6px; margin-bottom: 6px; }
+    .sample-card .title { font-size: 0.78rem; min-height: 32px; color: var(--text); margin-bottom: 6px; }
+    video { width: 100%; border-radius: 10px; border: 1px solid var(--border); background: #000; max-height: 260px; object-fit: cover; }
+    ul.reasons { margin-left: 18px; margin-top: 8px; font-size: 0.88rem; line-height: 1.5; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+    th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; }
+    th { color: var(--muted); font-weight: 600; }
+    code { background: rgba(124, 92, 255, 0.14); padding: 2px 6px; border-radius: 5px; font-size: 0.8rem; word-break: break-all; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>🛡️ UPI Fraud Shield <span class="badge">AI/ML + QR Threat Intel + Blockchain</span></h1>
+      <p>SMOTE Random Forest · Isolation Forest Zero-Day · NLP Fake QR Detector · SHA-256 Immutable Ledger</p>
+    </div>
+    <div style="display:flex; gap:10px; align-items:center;">
+      <span id="chainStatusBadge" class="badge ok">⛓️ Blockchain: Checking...</span>
+      <span class="badge">Flask API :5000</span>
+    </div>
+  </header>
+
+  <div class="container">
+    <div class="kpi-grid">
+      <div class="kpi"><div class="label">Transactions Screened</div><div class="val" id="kpiTx">0</div></div>
+      <div class="kpi"><div class="label">Fraudulent Tx Blocked</div><div class="val" style="color:var(--danger)" id="kpiFraud">0</div></div>
+      <div class="kpi"><div class="label">QR Codes Scanned</div><div class="val" id="kpiQr">0</div></div>
+      <div class="kpi"><div class="label">Fake QR Alerts Triggered</div><div class="val" style="color:var(--warn)" id="kpiScamQr">0</div></div>
+      <div class="kpi"><div class="label">Blockchain Blocks</div><div class="val" style="color:var(--accent-2)" id="kpiBlocks">0</div></div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab('qr', this)">📷 Fake QR Scanner & Alerts</button>
+      <button class="tab-btn" onclick="switchTab('tx', this)">💳 Transaction Fraud Screener</button>
+      <button class="tab-btn" onclick="switchTab('chain', this)">⛓️ Blockchain Ledger & Tamper Lab</button>
+    </div>
+
+    <!-- TAB 1: FAKE QR SCANNER -->
+    <div id="tab-qr" class="panel active">
+      <div class="grid-2">
+        <div>
+          <div class="card">
+            <h2>📷 Scan QR Code (Camera, Upload, or URI)</h2>
+            <div style="display:flex; gap:8px; margin-bottom:10px; flex-wrap:wrap;">
+              <button class="btn" onclick="startCamera()">🎥 Start Live Camera Scan</button>
+              <button class="btn btn-secondary" onclick="stopCamera()">⏹ Stop Camera</button>
+              <label style="margin:0; display:inline-flex; align-items:center; gap:6px; cursor:pointer;">
+                <input type="checkbox" id="soundAlertToggle" checked style="width:auto;" /> 🔊 Siren Sound on Scam
+              </label>
+            </div>
+            <video id="qrVideo" playsinline style="display:none;"></video>
+            <canvas id="qrCanvas" style="display:none;"></canvas>
+            <p id="camStatus" style="font-size:0.8rem; color:var(--muted); margin-bottom:10px;"></p>
+
+            <label>Upload QR Image (PNG / JPG)</label>
+            <div style="display:flex; gap:8px;">
+              <input type="file" id="qrFileInput" accept="image/*" />
+              <button class="btn" onclick="scanUploadedQR()">Scan Image</button>
+            </div>
+
+            <label>Or Paste Raw UPI URI / QR Payload</label>
+            <textarea id="qrPayloadInput" rows="2" placeholder="upi://pay?pa=...&pn=...&am=..."></textarea>
+            <div style="margin-top:8px; display:flex; gap:8px;">
+              <button class="btn" onclick="scanTextQR()">🔍 Analyze QR Payload</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2>🧪 1-Click Sample QR Test Gallery (Legit vs Scam)</h2>
+            <div id="sampleQrGrid" class="sample-grid"></div>
+          </div>
+        </div>
+
+        <div>
+          <div class="card">
+            <h2>🚨 Real-Time QR Threat Analysis & Alert</h2>
+            <div id="qrResultContainer">
+              <p style="color:var(--muted); font-size:0.9rem;">Scan a live QR code, upload a QR image, or click any sample QR on the left to test real-time fake QR alerts.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2: TRANSACTION SCREENER -->
+    <div id="tab-tx" class="panel">
+      <div class="grid-2">
+        <div class="card">
+          <h2>💳 Screen a UPI Transaction (SMOTE Random Forest + Isolation Forest)</h2>
+          <div style="display:flex; gap:8px; margin-bottom:10px; flex-wrap:wrap;">
+            <button class="btn btn-safe" onclick="fillTxPreset('genuine')">Load Genuine Preset</button>
+            <button class="btn btn-danger" onclick="fillTxPreset('fraud')">Load High-Risk Fraud Preset</button>
+          </div>
+          <div class="row-2">
+            <div><label>Amount (INR ₹)</label><input type="number" id="txAmount" value="1250" /></div>
+            <div><label>Time Frequency (tx/hr)</label><input type="number" step="0.1" id="txFreq" value="1.5" /></div>
+          </div>
+          <div class="row-2">
+            <div><label>Location Mismatch</label><select id="txLoc"><option value="0">0 - Home Location</option><option value="1">1 - Mismatch Detected</option></select></div>
+            <div><label>Transaction Hour (0-23)</label><input type="number" id="txHour" min="0" max="23" value="14" /></div>
+          </div>
+          <div class="row-2">
+            <div><label>Device Changed</label><select id="txDev"><option value="0">0 - Known Device</option><option value="1">1 - New Device</option></select></div>
+            <div><label>Failed PIN Attempts</label><input type="number" id="txFail" min="0" max="10" value="0" /></div>
+          </div>
+          <div class="row-2">
+            <div><label>Account Age (Days)</label><input type="number" id="txAge" value="540" /></div>
+            <div><label>Merchant Risk Level</label><select id="txRisk"><option value="1">1 - Verified Merchant</option><option value="2">2 - Peer / Medium</option><option value="3">3 - Unverified / High</option></select></div>
+          </div>
+          <label>Payee VPA (optional, checked against Blockchain Blacklist)</label>
+          <input type="text" id="txVpa" placeholder="e.g. dmart.retail@icici or kyc.update.sbi@ybl" />
+          <div style="margin-top:14px;">
+            <button class="btn" onclick="submitTransaction()">⚡ Check Transaction in Real Time</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>📊 ML Screening Verdict & Blockchain Anchor</h2>
+          <div id="txResultContainer">
+            <p style="color:var(--muted); font-size:0.9rem;">Submit transaction details to see Random Forest fraud probability, Isolation Forest zero-day score, explainable reasons, and immutable blockchain logging.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 3: BLOCKCHAIN EXPLORER -->
+    <div id="tab-chain" class="panel">
+      <div class="grid-2">
+        <div class="card">
+          <h2>🏪 Register Verified Merchant QR (On-Chain Attestation)</h2>
+          <label>Merchant VPA</label><input type="text" id="regVpa" placeholder="freshmart.store@icici" />
+          <label>Merchant Business Name</label><input type="text" id="regName" placeholder="FreshMart Organics" />
+          <label>MCC Code</label><input type="text" id="regMcc" value="5411" />
+          <div style="margin-top:10px;"><button class="btn btn-safe" onclick="registerMerchant()">✅ Attest Merchant on Blockchain</button></div>
+          <div id="regMerchantOut" style="margin-top:12px;"></div>
+        </div>
+
+        <div class="card">
+          <h2>🚫 Report Scam VPA & 🧪 Tamper Detection Lab</h2>
+          <label>Scam VPA to Blacklist</label><input type="text" id="blkVpa" placeholder="fake.support99@ybl" />
+          <label>Scam Reason</label><input type="text" id="blkReason" value="Fake customer support collect scam" />
+          <div style="margin-top:10px; display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-danger" onclick="blacklistVpa()">🚨 Commit Blacklist Block</button>
+            <button class="btn btn-secondary" onclick="tamperBlockDemo()">🧪 Simulate Tamper on Block #1</button>
+            <button class="btn btn-secondary" onclick="resetChainDemo()">♻️ Reset Clean Chain</button>
+          </div>
+          <div id="chainVerifyOut" style="margin-top:12px;"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>⛓️ Immutable Blockchain Ledger</h2>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead><tr><th>Block #</th><th>Event Type</th><th>Timestamp (UTC)</th><th>Payload Summary</th><th>Block Hash</th></tr></thead>
+            <tbody id="chainTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let camStream = null;
+    let camTimer = null;
+
+    function playAlertBeep() {
+      if (!document.getElementById('soundAlertToggle').checked) return;
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        [880, 660, 880].forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.value = freq;
+          gain.gain.value = 0.08;
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(ctx.currentTime + idx * 0.16);
+          osc.stop(ctx.currentTime + idx * 0.16 + 0.13);
+        });
+      } catch (e) {}
+    }
+
+    function switchTab(name, btn) {
+      document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById('tab-' + name).classList.add('active');
+      btn.classList.add('active');
+      if (name === 'chain') loadBlockchain();
+    }
+
+    async function refreshStats() {
+      const res = await fetch('/api/stats');
+      const s = await res.json();
+      document.getElementById('kpiTx').textContent = s.total_transactions;
+      document.getElementById('kpiFraud').textContent = s.fraud_transactions;
+      document.getElementById('kpiQr').textContent = s.total_qr_scans;
+      document.getElementById('kpiScamQr').textContent = s.scam_qr_alerts;
+      document.getElementById('kpiBlocks').textContent = s.blockchain_blocks;
+      const badge = document.getElementById('chainStatusBadge');
+      if (s.blockchain_valid) {
+        badge.className = 'badge ok';
+        badge.textContent = `⛓️ Blockchain Valid (${s.blockchain_blocks} blocks)`;
+      } else {
+        badge.className = 'badge bad';
+        badge.textContent = '🚨 BLOCKCHAIN TAMPER DETECTED!';
+      }
+    }
+
+    async function loadSamples() {
+      const res = await fetch('/api/sample-qrs');
+      const data = await res.json();
+      const grid = document.getElementById('sampleQrGrid');
+      grid.innerHTML = data.samples.map(s => `
+        <div class="sample-card">
+          <img src="/api/sample-qrs/${s.filename}" alt="${s.title}" />
+          <div class="title">${s.title}</div>
+          <button class="btn ${s.category === 'SCAM' ? 'btn-danger' : 'btn-safe'}" style="width:100%; padding:6px 10px; font-size:0.78rem;"
+            onclick='analyzePayload(${JSON.stringify(s.payload)})'>Scan QR</button>
+        </div>
+      `).join('');
+    }
+
+    function renderQrResult(r) {
+      if (r.verdict === 'SCAM_QR') playAlertBeep();
+      const parsed = r.parsed || {};
+      const box = document.getElementById('qrResultContainer');
+      box.innerHTML = `
+        <div class="alert-box alert-${r.alert_level}">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+            <strong style="font-size:1.05rem;">${r.verdict.replace('_', ' ')}</strong>
+            <span class="badge">Threat Score: ${r.threat_score}/100</span>
+          </div>
+          <p style="margin-top:8px; font-weight:600;">${r.alert_banner}</p>
+          <div style="margin-top:10px; font-size:0.85rem; display:grid; gap:4px;">
+            <div><strong>Payee VPA:</strong> <code>${parsed.vpa || 'None (Non-UPI / URL)'}</code></div>
+            <div><strong>Payee Name:</strong> ${parsed.payee_name || 'N/A'}</div>
+            <div><strong>Amount:</strong> ${parsed.amount != null ? '₹' + parsed.amount : 'User-entered'}</div>
+            <div><strong>ML Scam Probability:</strong> ${r.ml_scam_probability}%</div>
+            <div><strong>Blockchain Status:</strong> <code>${r.blockchain_status}</code> ${r.blockchain_block_index != null ? '(Block #' + r.blockchain_block_index + ')' : ''}</div>
+            <div><strong>Raw Payload:</strong> <code>${r.raw_payload}</code></div>
+          </div>
+          <ul class="reasons">${(r.reasons || []).map(x => `<li>${x}</li>`).join('')}</ul>
+        </div>
+      `;
+      refreshStats();
+    }
+
+    async function analyzePayload(payload) {
+      document.getElementById('qrPayloadInput').value = payload;
+      const res = await fetch('/api/scan-qr', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ payload })
+      });
+      const data = await res.json();
+      if (data.error) return alert(data.error);
+      renderQrResult(data);
+    }
+
+    function scanTextQR() {
+      const payload = document.getElementById('qrPayloadInput').value.trim();
+      if (!payload) return alert('Paste a UPI URI or QR payload first.');
+      analyzePayload(payload);
+    }
+
+    async function scanUploadedQR() {
+      const fileInput = document.getElementById('qrFileInput');
+      if (!fileInput.files.length) return alert('Select a QR code image first.');
+      const formData = new FormData();
+      formData.append('file', fileInput.files[0]);
+      const res = await fetch('/api/scan-qr', { method: 'POST', body: formData });
+      const data = await res.json();
+      if (data.error) return alert(data.error);
+      renderQrResult(data);
+    }
+
+    async function startCamera() {
+      const video = document.getElementById('qrVideo');
+      const canvas = document.getElementById('qrCanvas');
+      const status = document.getElementById('camStatus');
+      try {
+        camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        video.srcObject = camStream;
+        video.style.display = 'block';
+        await video.play();
+        status.textContent = 'Camera active — hold a QR code steady in front of the lens...';
+        const ctx = canvas.getContext('2d');
+        camTimer = setInterval(() => {
+          if (video.readyState !== video.HAVE_ENOUGH_DATA || typeof jsQR === 'undefined') return;
+          canvas.width = video.videoWidth;
+          canvas.height = video.videoHeight;
+          ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+          const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          const code = jsQR(imgData.data, imgData.width, imgData.height);
+          if (code && code.data) {
+            status.textContent = 'QR decoded from camera! Analyzing...';
+            stopCamera();
+            analyzePayload(code.data);
+          }
+        }, 300);
+      } catch (err) {
+        status.textContent = 'Camera unavailable or permission denied: ' + err.message;
+      }
+    }
+
+    function stopCamera() {
+      if (camTimer) { clearInterval(camTimer); camTimer = null; }
+      if (camStream) { camStream.getTracks().forEach(t => t.stop()); camStream = null; }
+      document.getElementById('qrVideo').style.display = 'none';
+    }
+
+    function fillTxPreset(type) {
+      if (type === 'fraud') {
+        document.getElementById('txAmount').value = 48500;
+        document.getElementById('txFreq').value = 11.5;
+        document.getElementById('txLoc').value = '1';
+        document.getElementById('txHour').value = 2;
+        document.getElementById('txDev').value = '1';
+        document.getElementById('txFail').value = 4;
+        document.getElementById('txAge').value = 14;
+        document.getElementById('txRisk').value = '3';
+        document.getElementById('txVpa').value = 'kyc.update.sbi@ybl';
+      } else {
+        document.getElementById('txAmount').value = 640;
+        document.getElementById('txFreq').value = 1.2;
+        document.getElementById('txLoc').value = '0';
+        document.getElementById('txHour').value = 15;
+        document.getElementById('txDev').value = '0';
+        document.getElementById('txFail').value = 0;
+        document.getElementById('txAge').value = 720;
+        document.getElementById('txRisk').value = '1';
+        document.getElementById('txVpa').value = 'dmart.retail@icici';
+      }
+    }
+
+    async function submitTransaction() {
+      const payload = {
+        amount: parseFloat(document.getElementById('txAmount').value),
+        time_frequency: parseFloat(document.getElementById('txFreq').value),
+        location_mismatch: parseInt(document.getElementById('txLoc').value, 10),
+        tx_hour: parseInt(document.getElementById('txHour').value, 10),
+        device_changed: parseInt(document.getElementById('txDev').value, 10),
+        failed_attempts: parseInt(document.getElementById('txFail').value, 10),
+        account_age_days: parseInt(document.getElementById('txAge').value, 10),
+        merchant_risk_level: parseInt(document.getElementById('txRisk').value, 10),
+        vpa: document.getElementById('txVpa').value.trim(),
+      };
+      const res = await fetch('/api/predict', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const r = await res.json();
+      if (r.error) return alert(r.error);
+      if (r.verdict === 'FRAUDULENT') playAlertBeep();
+      document.getElementById('txResultContainer').innerHTML = `
+        <div class="alert-box alert-${r.alert_level}">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <strong style="font-size:1.1rem;">${r.verdict === 'FRAUDULENT' ? '🚨 FRAUDULENT TRANSACTION' : '✅ GENUINE TRANSACTION'}</strong>
+            <span class="badge">Risk Score: ${r.risk_score}/100</span>
+          </div>
+          <div style="margin-top:10px; font-size:0.86rem; display:grid; gap:4px;">
+            <div><strong>Transaction ID:</strong> <code>${r.tx_id}</code></div>
+            <div><strong>Random Forest Fraud Probability:</strong> ${r.rf_probability}%</div>
+            <div><strong>Isolation Forest Anomaly Score:</strong> ${r.anomaly_score}% (${r.zero_day_anomaly ? 'Outlier!' : 'Normal'})</div>
+            <div><strong>Blockchain Anchor:</strong> ${r.blockchain_anchored ? `Block #${r.blockchain_block_index} (<code>${r.blockchain_hash}</code>)` : 'Not required (Genuine)'}</div>
+          </div>
+          <ul class="reasons">${r.reasons.map(x => `<li>${x}</li>`).join('')}</ul>
+        </div>
+      `;
+      refreshStats();
+    }
+
+    async function loadBlockchain() {
+      const res = await fetch('/api/blockchain');
+      const data = await res.json();
+      const body = document.getElementById('chainTableBody');
+      body.innerHTML = data.chain.slice().reverse().map(b => `
+        <tr>
+          <td><strong>#${b.index}</strong></td>
+          <td><span class="badge">${b.event_type}</span></td>
+          <td>${b.timestamp.replace('T', ' ').slice(0, 19)}</td>
+          <td><code>${JSON.stringify(b.payload).slice(0, 95)}</code></td>
+          <td><code>${b.hash.slice(0, 20)}...</code></td>
+        </tr>
+      `).join('');
+      const vOut = document.getElementById('chainVerifyOut');
+      if (data.valid) {
+        vOut.innerHTML = `<div class="alert-box alert-SAFE">✅ Cryptographic Chain Verification Passed (${data.block_count} blocks, difficulty ${data.difficulty}).</div>`;
+      } else {
+        vOut.innerHTML = `<div class="alert-box alert-CRITICAL">🚨 CHAIN INTEGRITY COMPROMISED! ${data.errors.map(e => `Block #${e.block_index}: ${e.error}`).join('<br>')}</div>`;
+      }
+      refreshStats();
+    }
+
+    async function registerMerchant() {
+      const vpa = document.getElementById('regVpa').value.trim();
+      const merchant_name = document.getElementById('regName').value.trim();
+      const mcc = document.getElementById('regMcc').value.trim();
+      const res = await fetch('/api/blockchain/register-merchant', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ vpa, merchant_name, mcc })
+      });
+      const r = await res.json();
+      if (r.error) return alert(r.error);
+      document.getElementById('regMerchantOut').innerHTML = `
+        <div class="alert-box alert-SAFE">
+          <strong>✅ Merchant Attested in Block #${r.block.index}</strong><br>
+          <img src="${r.qr_image_base64}" style="width:120px; background:#fff; padding:4px; border-radius:6px; margin-top:8px;" /><br>
+          <code>${r.signed_upi_uri}</code>
+        </div>
+      `;
+      loadBlockchain();
+    }
+
+    async function blacklistVpa() {
+      const vpa = document.getElementById('blkVpa').value.trim();
+      const reason = document.getElementById('blkReason').value.trim();
+      const res = await fetch('/api/blockchain/blacklist', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ vpa, reason })
+      });
+      const r = await res.json();
+      if (r.error) return alert(r.error);
+      loadBlockchain();
+    }
+
+    async function tamperBlockDemo() {
+      await fetch('/api/blockchain/tamper-demo', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ block_index: 1 })
+      });
+      loadBlockchain();
+    }
+
+    async function resetChainDemo() {
+      await fetch('/api/blockchain/reset', { method: 'POST' });
+      loadBlockchain();
+    }
+
+    refreshStats();
+    loadSamples();
+  </script>
+</body>
+</html>

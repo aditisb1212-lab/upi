@@ -1,0 +1,14 @@
+flask>=3.0.0
+scikit-learn>=1.5.0
+imbalanced-learn>=0.12.0
+pandas>=2.2.0
+numpy>=1.26.0
+joblib>=1.4.0
+streamlit>=1.36.0
+requests>=2.31.0
+qrcode[pil]>=7.4.2
+pillow>=10.0.0
+opencv-python-headless>=4.9.0
+pytest>=8.0.0
+# Optional for external MySQL server mode (SQLite works out of the box):
+# mysql-connector-python>=9.0.0

@@ -1,0 +1,139 @@
+{
+  "difficulty": 2,
+  "chain": [
+    {
+      "index": 0,
+      "timestamp": "2026-12-05T08:21:39.910083+00:00",
+      "event_type": "GENESIS",
+      "payload": {
+        "network": "UPI-Fraud-Shield-Chain",
+        "consensus": "Authority-PoW",
+        "version": "1.0.0",
+        "description": "Immutable ledger for UPI fraud alerts, scam QR registry & merchant attestations"
+      },
+      "previous_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "nonce": 113,
+      "hash": "00ad64b8a856246963ae7a4973f48a602a8a64f7059365d10bdbc0e7146ea97f"
+    },
+    {
+      "index": 1,
+      "timestamp": "2026-12-05T08:21:39.910934+00:00",
+      "event_type": "MERCHANT_ATTESTATION",
+      "payload": {
+        "vpa": "dmart.retail@icici",
+        "merchant_name": "DMart Supermarket",
+        "mcc": "5411",
+        "signature": "cf945346b73280ddf6124f27",
+        "status": "VERIFIED"
+      },
+      "previous_hash": "00ad64b8a856246963ae7a4973f48a602a8a64f7059365d10bdbc0e7146ea97f",
+      "nonce": 171,
+      "hash": "00e8ee286de66e61ba6f474007a8d2501e96b0557c1466b8b0dbbb2fbe199450"
+    },
+    {
+      "index": 2,
+      "timestamp": "2026-12-05T08:21:39.912111+00:00",
+      "event_type": "MERCHANT_ATTESTATION",
+      "payload": {
+        "vpa": "irctc.rail@sbi",
+        "merchant_name": "IRCTC Official",
+        "mcc": "4112",
+        "signature": "c0d7e1fc5f830221bb2a1f1b",
+        "status": "VERIFIED"
+      },
+      "previous_hash": "00e8ee286de66e61ba6f474007a8d2501e96b0557c1466b8b0dbbb2fbe199450",
+      "nonce": 160,
+      "hash": "0094ed7f405ffaf389ecdc3497c7690cabe0d4a60e9d578c3473cca1fa7d627a"
+    },
+    {
+      "index": 3,
+      "timestamp": "2026-12-05T08:21:39.913152+00:00",
+      "event_type": "MERCHANT_ATTESTATION",
+      "payload": {
+        "vpa": "apollo.pharma@hdfcbank",
+        "merchant_name": "Apollo Pharmacy",
+        "mcc": "5912",
+        "signature": "f999278be5f0f241f0467fe0",
+        "status": "VERIFIED"
+      },
+      "previous_hash": "0094ed7f405ffaf389ecdc3497c7690cabe0d4a60e9d578c3473cca1fa7d627a",
+      "nonce": 338,
+      "hash": "00d7dddf5c9a7a3cc2d6b5062d0f8bff63276e45b11ccc81563650244b2a6b49"
+    },
+    {
+      "index": 4,
+      "timestamp": "2026-12-05T08:21:39.915398+00:00",
+      "event_type": "MERCHANT_ATTESTATION",
+      "payload": {
+        "vpa": "chai.corner@okaxis",
+        "merchant_name": "Chai Corner Cafe",
+        "mcc": "5814",
+        "signature": "456b4a2093aa4c3f8dede60d",
+        "status": "VERIFIED"
+      },
+      "previous_hash": "00d7dddf5c9a7a3cc2d6b5062d0f8bff63276e45b11ccc81563650244b2a6b49",
+      "nonce": 266,
+      "hash": "000b66f05505c5a6ce4749f3ee7bb86a5b2f16457b1cce2cc390420ba009b999"
+    },
+    {
+      "index": 5,
+      "timestamp": "2026-12-05T08:21:39.918068+00:00",
+      "event_type": "FAKE_QR_BLACKLIST",
+      "payload": {
+        "vpa": "kyc.update.sbi@ybl",
+        "qr_hash": "4c6e75a54d8b8acfece1e3761e380bc34cec0650e9d10e9f096baa9c57c1daff",
+        "reason": "Fake Bank KYC Phishing VPA",
+        "risk_score": 96,
+        "reported_by": "Threat-Intel-Seed"
+      },
+      "previous_hash": "000b66f05505c5a6ce4749f3ee7bb86a5b2f16457b1cce2cc390420ba009b999",
+      "nonce": 131,
+      "hash": "00c2766b4e4b76d1b9c81f89259fe2939c634e6ea44d7520a3fa9b691d1f6a82"
+    },
+    {
+      "index": 6,
+      "timestamp": "2026-12-05T08:21:39.918987+00:00",
+      "event_type": "FAKE_QR_BLACKLIST",
+      "payload": {
+        "vpa": "cashback.claim99@paytm",
+        "qr_hash": "fcea289858363503ae9b3db6bce0411e68c35a42f6dac2fd2bbf44b2e2ab94bf",
+        "reason": "Fake Cashback Collect-Request Scam",
+        "risk_score": 94,
+        "reported_by": "Threat-Intel-Seed"
+      },
+      "previous_hash": "00c2766b4e4b76d1b9c81f89259fe2939c634e6ea44d7520a3fa9b691d1f6a82",
+      "nonce": 205,
+      "hash": "00bcd6eb0d2d9608b51d20660741c8f08390f9f4bcf9a2944e0092c2bcd0d230"
+    },
+    {
+      "index": 7,
+      "timestamp": "2026-12-05T08:21:39.920492+00:00",
+      "event_type": "FAKE_QR_BLACKLIST",
+      "payload": {
+        "vpa": "lottery.prize.upi@okicici",
+        "qr_hash": "b0304b6aa386f2f6aa798f35c7f4359ac25c66c5e0334dace67d0b3b479a19cb",
+        "reason": "Lottery / Reward QR Scam",
+        "risk_score": 98,
+        "reported_by": "Threat-Intel-Seed"
+      },
+      "previous_hash": "00bcd6eb0d2d9608b51d20660741c8f08390f9f4bcf9a2944e0092c2bcd0d230",
+      "nonce": 68,
+      "hash": "007aec6d483ccedcbdf6f49cb24c8d5727a8c90adcc85b17c4889fdd4f819b06"
+    },
+    {
+      "index": 8,
+      "timestamp": "2026-12-05T08:21:39.920971+00:00",
+      "event_type": "FAKE_QR_BLACKLIST",
+      "payload": {
+        "vpa": "rbi.refund.help@axl",
+        "qr_hash": "3fe8ba868984ebb600955bfd5617c54131c5a68eb599f87c7f1415de5f9e2cac",
+        "reason": "Impersonation Refund Fraud VPA",
+        "risk_score": 97,
+        "reported_by": "Threat-Intel-Seed"
+      },
+      "previous_hash": "007aec6d483ccedcbdf6f49cb24c8d5727a8c90adcc85b17c4889fdd4f819b06",
+      "nonce": 37,
+      "hash": "005b781244984105c7963e1e931631f70316c904ddf4d21f148fe5572cdd4af4"
+    }
+  ]
+}
