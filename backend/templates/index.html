@@ -3,520 +3,1156 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>UPI Fraud Shield · AI/ML + Fake QR Alerts + Blockchain</title>
+  <title>UPI Fraud Shield · Check the QR before you pay</title>
+  <meta name="description" content="Scan UPI QR codes, screen transactions and verify a tamper-proof ledger to catch UPI fraud." />
+  <meta name="color-scheme" content="light dark" />
+  <script>
+    /* Set the theme before first paint so there is no flash. */
+    (function () {
+      var t = null;
+      try { t = localStorage.getItem('upi-theme'); } catch (e) {}
+      if (t !== 'light' && t !== 'dark') {
+        t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      }
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
   <style>
+    /* ============ Tokens ============ */
     :root {
-      --bg: #0b1020;
-      --card: #131a2e;
-      --card-2: #1a2340;
-      --border: #263154;
-      --text: #e6ecff;
-      --muted: #9aa7cc;
-      --accent: #7c5cff;
-      --accent-2: #00d4ff;
-      --safe: #10b981;
-      --warn: #f59e0b;
-      --danger: #ef4444;
+      --font-display: 'Bricolage Grotesque', 'Segoe UI', system-ui, sans-serif;
+      --font-body: 'Figtree', 'Segoe UI', system-ui, -apple-system, sans-serif;
+      --mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+      --radius: 18px;
+      --radius-sm: 11px;
+      --ease: cubic-bezier(.2, .7, .2, 1);
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
-    body { background: radial-gradient(circle at top right, #1b1742, var(--bg) 55%); color: var(--text); min-height: 100vh; }
-    header {
-      padding: 18px 28px;
-      border-bottom: 1px solid var(--border);
-      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
-      background: rgba(11, 16, 32, 0.9); backdrop-filter: blur(10px); position: sticky; top: 0; z-index: 20;
+    :root[data-theme="light"] {
+      --bg: #F6F3FF;
+      --ink: #27224D;
+      --muted: #5F5B86;
+      --card: rgba(255, 255, 255, .72);
+      --card-solid: #FFFFFF;
+      --field: rgba(255, 255, 255, .9);
+      --line: rgba(110, 95, 190, .17);
+      --link: #5A47C8;
+      --shadow: 0 18px 40px -22px rgba(92, 72, 190, .35), 0 2px 6px rgba(92, 72, 190, .06);
+      --grad-brand: linear-gradient(120deg, #B8A5FF 0%, #8EC6FF 55%, #9BEBD2 100%);
+      --grad-text: linear-gradient(110deg, #6B55E0, #3F9BE8 60%, #27B58E);
+      --btn-primary: linear-gradient(120deg, #C2B3FF, #96C8FF 60%, #A4EBD6);
+      --btn-safe: linear-gradient(120deg, #A9F0D3, #B6E4FF);
+      --btn-danger: linear-gradient(120deg, #FFB6C6, #FFCDAE);
+      --btn-text: #231E4C;
+      --btn-ghost: rgba(255, 255, 255, .7);
+      --safe-bg: #DDF7EC; --safe-ink: #0F6847; --safe-line: #8EDDBD;
+      --warn-bg: #FFF0D2; --warn-ink: #84560A; --warn-line: #F4CC83;
+      --danger-bg: #FFDFE6; --danger-ink: #A0153A; --danger-line: #F6A2B6;
+      --glow-a: #CDBEFF; --glow-b: #AEDCFF; --glow-c: #B4F0DC; --glow-d: #FFD2E0;
+      --glow-op: .6;
+      --nav-bg: rgba(250, 248, 255, .72);
+      --code-bg: rgba(124, 106, 230, .11);
+      --qr-ink: #3A2F86;
     }
-    .brand h1 { font-size: 1.25rem; font-weight: 700; display: flex; align-items: center; gap: 10px; }
-    .brand p { font-size: 0.82rem; color: var(--muted); margin-top: 2px; }
-    .badge { padding: 5px 11px; border-radius: 999px; font-size: 0.78rem; font-weight: 600; border: 1px solid var(--border); background: var(--card); }
-    .badge.ok { color: var(--safe); border-color: rgba(16,185,129,0.4); background: rgba(16,185,129,0.1); }
-    .badge.bad { color: var(--danger); border-color: rgba(239,68,68,0.5); background: rgba(239,68,68,0.14); }
-    .container { max-width: 1280px; margin: 0 auto; padding: 22px; }
-    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-bottom: 20px; }
-    .kpi { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 16px; }
-    .kpi .label { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
-    .kpi .val { font-size: 1.65rem; font-weight: 700; margin-top: 6px; }
-    .tabs { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 18px; }
-    .tab-btn {
-      padding: 10px 18px; border-radius: 10px; border: 1px solid var(--border);
-      background: var(--card); color: var(--muted); cursor: pointer; font-weight: 600; transition: 0.2s;
+    :root[data-theme="dark"] {
+      --bg: #0A0920;
+      --ink: #EEEBFF;
+      --muted: #A7A3D0;
+      --card: rgba(29, 25, 64, .62);
+      --card-solid: #151236;
+      --field: rgba(10, 9, 32, .6);
+      --line: rgba(165, 155, 255, .16);
+      --link: #B3A8FF;
+      --shadow: 0 22px 44px -24px rgba(0, 0, 0, .8), 0 0 0 1px rgba(165, 155, 255, .05) inset;
+      --grad-brand: linear-gradient(120deg, #7C5CFF 0%, #3B82F6 55%, #22D3EE 100%);
+      --grad-text: linear-gradient(110deg, #B8A8FF, #6FB4FF 55%, #5EEAD4);
+      --btn-primary: linear-gradient(120deg, #7C5CFF, #4F7CFF 60%, #1BA9D6);
+      --btn-safe: linear-gradient(120deg, #047857, #0369A1);
+      --btn-danger: linear-gradient(120deg, #BE123C, #E0455F);
+      --btn-text: #FFFFFF;
+      --btn-ghost: rgba(255, 255, 255, .06);
+      --safe-bg: rgba(52, 211, 153, .12); --safe-ink: #7BEBC0; --safe-line: rgba(52, 211, 153, .4);
+      --warn-bg: rgba(251, 191, 36, .12); --warn-ink: #FCD577; --warn-line: rgba(251, 191, 36, .4);
+      --danger-bg: rgba(251, 113, 133, .14); --danger-ink: #FFA7B5; --danger-line: rgba(251, 113, 133, .45);
+      --glow-a: #5B3CF0; --glow-b: #0EA5E9; --glow-c: #7C3AED; --glow-d: #E11D74;
+      --glow-op: .3;
+      --nav-bg: rgba(10, 9, 32, .66);
+      --code-bg: rgba(167, 150, 255, .14);
+      --qr-ink: #D8D2FF;
     }
-    .tab-btn.active { background: linear-gradient(135deg, var(--accent), #5238d4); color: #fff; border-color: transparent; }
-    .panel { display: none; }
-    .panel.active { display: block; }
-    .grid-2 { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 18px; }
-    @media (max-width: 920px) { .grid-2 { grid-template-columns: 1fr; } }
-    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 18px; margin-bottom: 16px; }
-    .card h2 { font-size: 1.05rem; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
-    label { display: block; font-size: 0.82rem; color: var(--muted); margin: 10px 0 4px; }
-    input, select, textarea {
-      width: 100%; padding: 9px 12px; border-radius: 8px; border: 1px solid var(--border);
-      background: var(--bg); color: var(--text); font-size: 0.92rem;
+
+    /* ============ Base ============ */
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; scroll-padding-top: 88px; }
+    body {
+      margin: 0; min-height: 100vh; background: var(--bg); color: var(--ink);
+      font-family: var(--font-body); font-size: 16px; line-height: 1.55;
+      transition: background-color .5s var(--ease), color .5s var(--ease);
+      overflow-x: hidden;
     }
-    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    h1, h2, h3, h4 { font-family: var(--font-display); line-height: 1.12; margin: 0; letter-spacing: -.01em; }
+    p { margin: 0; }
+    a { color: var(--link); }
+    svg.i { width: 1.15em; height: 1.15em; flex: none; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; vertical-align: -.2em; }
+    :focus-visible { outline: 3px solid #7C6AE6; outline-offset: 3px; border-radius: 8px; }
+    :root[data-theme="dark"] :focus-visible { outline-color: #9F92FF; }
+    code { font-family: var(--mono); background: var(--code-bg); padding: 2px 7px; border-radius: 6px; font-size: .8em; word-break: break-all; }
+    .wrap { width: min(1220px, 100% - 32px); margin-inline: auto; }
+
+    /* Background glow (parallax on scroll) */
+    .aurora { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+    .aurora i {
+      position: absolute; border-radius: 50%; filter: blur(80px); opacity: var(--glow-op);
+      transition: opacity .6s var(--ease), background .6s var(--ease); will-change: transform;
+    }
+    .aurora i:nth-child(1) { width: 560px; height: 560px; left: -140px; top: -120px; background: var(--glow-a); }
+    .aurora i:nth-child(2) { width: 520px; height: 520px; right: -120px; top: 14vh; background: var(--glow-b); }
+    .aurora i:nth-child(3) { width: 480px; height: 480px; left: 22vw; top: 62vh; background: var(--glow-c); }
+    .aurora i:nth-child(4) { width: 360px; height: 360px; right: 10vw; top: 96vh; background: var(--glow-d); }
+
+    .progress { position: fixed; top: 0; left: 0; height: 3px; width: 100%; z-index: 60; transform-origin: 0 50%; transform: scaleX(0); background: var(--grad-brand); }
+
+    /* ============ Nav ============ */
+    .nav {
+      position: sticky; top: 0; z-index: 50; background: var(--nav-bg);
+      backdrop-filter: blur(16px) saturate(1.4); -webkit-backdrop-filter: blur(16px) saturate(1.4);
+      border-bottom: 1px solid transparent; transition: border-color .3s, box-shadow .3s;
+    }
+    .nav.scrolled { border-bottom-color: var(--line); box-shadow: 0 10px 30px -22px rgba(60, 40, 160, .5); }
+    .nav-in { display: flex; align-items: center; gap: 18px; padding: 12px 0; }
+    .brand { display: flex; align-items: center; gap: 11px; text-decoration: none; color: var(--ink); font-family: var(--font-display); font-weight: 800; font-size: 1.15rem; }
+    .brand-mark { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; background: var(--grad-brand); color: var(--btn-text); box-shadow: 0 8px 18px -8px rgba(100, 80, 230, .7); }
+    :root[data-theme="dark"] .brand-mark { color: #fff; }
+    .nav-links { display: flex; gap: 4px; margin-left: 12px; }
+    .nav-links a {
+      text-decoration: none; color: var(--muted); font-weight: 600; font-size: .94rem;
+      padding: 8px 14px; border-radius: 999px; transition: color .2s, background .2s;
+    }
+    .nav-links a:hover { color: var(--ink); background: var(--code-bg); }
+    .nav-links a.active { color: var(--ink); background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
+    .nav-end { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+
+    .pill {
+      display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border-radius: 999px;
+      font-size: .8rem; font-weight: 700; background: var(--card); border: 1px solid var(--line); color: var(--muted);
+    }
+    .pill.ok { background: var(--safe-bg); color: var(--safe-ink); border-color: var(--safe-line); }
+    .pill.bad { background: var(--danger-bg); color: var(--danger-ink); border-color: var(--danger-line); }
+    .pill .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; animation: pulse 2.2s ease-in-out infinite; }
+
+    .theme-toggle {
+      position: relative; width: 66px; height: 36px; border-radius: 999px; border: 1px solid var(--line);
+      background: var(--card); cursor: pointer; padding: 0; display: flex; align-items: center; justify-content: space-between;
+      padding-inline: 9px; color: var(--muted); transition: background .3s;
+    }
+    .theme-toggle::after {
+      content: ''; position: absolute; top: 3px; left: 3px; width: 28px; height: 28px; border-radius: 50%;
+      background: var(--grad-brand); box-shadow: 0 4px 12px -3px rgba(100, 80, 230, .6);
+      transition: transform .45s var(--ease);
+    }
+    :root[data-theme="dark"] .theme-toggle::after { transform: translateX(30px); }
+    .theme-toggle svg { position: relative; z-index: 1; width: 16px; height: 16px; transition: color .3s; }
+    :root[data-theme="light"] .theme-toggle .sun { color: #3b2f86; }
+    :root[data-theme="dark"] .theme-toggle .moon { color: #fff; }
+
+    /* ============ Buttons ============ */
     .btn {
-      padding: 10px 16px; border-radius: 9px; border: none; cursor: pointer; font-weight: 600;
-      background: linear-gradient(135deg, var(--accent), #5b3df5); color: #fff; transition: 0.15s;
+      --bg-img: var(--btn-primary);
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      font: 700 .95rem var(--font-body); color: var(--btn-text); text-decoration: none;
+      padding: 12px 20px; border-radius: 13px; border: 0; cursor: pointer;
+      background-image: var(--bg-img); background-size: 180% 100%; background-position: 0% 50%;
+      box-shadow: 0 10px 22px -12px rgba(90, 70, 220, .65);
+      transition: background-position .5s var(--ease), transform .2s var(--ease), box-shadow .2s;
     }
-    .btn:hover { opacity: 0.92; }
-    .btn-secondary { background: var(--card-2); border: 1px solid var(--border); color: var(--text); }
-    .btn-danger { background: linear-gradient(135deg, #ef4444, #b91c1c); }
-    .btn-safe { background: linear-gradient(135deg, #10b981, #047857); }
-    .alert-box {
-      padding: 16px; border-radius: 12px; border: 1px solid var(--border); margin-top: 12px;
-      animation: fadeIn 0.25s ease;
+    .btn:hover { background-position: 100% 50%; transform: translateY(-2px); box-shadow: 0 14px 26px -12px rgba(90, 70, 220, .7); }
+    .btn:active { transform: translateY(0) scale(.98); }
+    .btn-safe { --bg-img: var(--btn-safe); }
+    .btn-danger { --bg-img: var(--btn-danger); }
+    .btn-ghost { background-image: none; background-color: var(--btn-ghost); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
+    .btn-ghost:hover { background-color: var(--code-bg); }
+    .btn-lg { padding: 15px 26px; font-size: 1.02rem; border-radius: 15px; }
+    .btn-sm { padding: 8px 12px; font-size: .82rem; border-radius: 10px; }
+    .btn[disabled] { opacity: .6; pointer-events: none; }
+
+    /* ============ Hero ============ */
+    .hero { padding: clamp(48px, 9vw, 108px) 0 clamp(40px, 6vw, 72px); }
+    .hero-in { display: grid; grid-template-columns: 1.05fr .95fr; gap: clamp(28px, 5vw, 72px); align-items: center; }
+    .hero h1 { font-size: clamp(2.5rem, 6.2vw, 4.7rem); font-weight: 800; letter-spacing: -.03em; }
+    .hero h1 .grad { background: var(--grad-text); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .hero p.lead { margin-top: 20px; font-size: clamp(1.05rem, 1.6vw, 1.22rem); color: var(--muted); max-width: 52ch; }
+    .hero-cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px; }
+    .hero-notes { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 28px; color: var(--muted); font-size: .92rem; }
+    .hero-notes span { display: inline-flex; align-items: center; gap: 7px; }
+    .hero-notes svg { color: var(--link); }
+
+    .scanner {
+      position: relative; margin-inline: auto; width: min(380px, 100%); padding: 22px; border-radius: 30px;
+      background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow);
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
     }
-    .alert-CRITICAL { background: rgba(239, 68, 68, 0.16); border-color: var(--danger); box-shadow: 0 0 24px rgba(239,68,68,0.22); }
-    .alert-WARNING { background: rgba(245, 158, 11, 0.14); border-color: var(--warn); }
-    .alert-SAFE, .alert-LOW { background: rgba(16, 185, 129, 0.14); border-color: var(--safe); }
-    .alert-HIGH { background: rgba(239, 68, 68, 0.14); border-color: var(--danger); }
-    .sample-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 10px; margin-top: 10px; }
-    .sample-card {
-      background: var(--card-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px; text-align: center;
+    .scanner::before {
+      content: ''; position: absolute; inset: -1px; border-radius: 31px; padding: 1.5px; background: var(--grad-brand);
+      -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+      mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); opacity: .75; pointer-events: none;
     }
-    .sample-card img { width: 110px; height: 110px; background: #fff; padding: 4px; border-radius: 6px; margin-bottom: 6px; }
-    .sample-card .title { font-size: 0.78rem; min-height: 32px; color: var(--text); margin-bottom: 6px; }
-    video { width: 100%; border-radius: 10px; border: 1px solid var(--border); background: #000; max-height: 260px; object-fit: cover; }
-    ul.reasons { margin-left: 18px; margin-top: 8px; font-size: 0.88rem; line-height: 1.5; }
-    table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
-    th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; }
-    th { color: var(--muted); font-weight: 600; }
-    code { background: rgba(124, 92, 255, 0.14); padding: 2px 6px; border-radius: 5px; font-size: 0.8rem; word-break: break-all; }
-    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+    .scanner-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; font-size: .82rem; font-weight: 700; color: var(--muted); }
+    .qr-frame { position: relative; aspect-ratio: 1; border-radius: 20px; padding: 18px; background: var(--card-solid); overflow: hidden; box-shadow: inset 0 0 0 1px var(--line); }
+    .qr-frame svg { width: 100%; height: 100%; display: block; color: var(--qr-ink); transition: color .5s; }
+    .qr-frame .corner { position: absolute; width: 26px; height: 26px; border: 3px solid #7C6AE6; transition: border-color .5s; }
+    .qr-frame .c1 { top: 8px; left: 8px; border-right: 0; border-bottom: 0; border-radius: 9px 0 0 0; }
+    .qr-frame .c2 { top: 8px; right: 8px; border-left: 0; border-bottom: 0; border-radius: 0 9px 0 0; }
+    .qr-frame .c3 { bottom: 8px; left: 8px; border-right: 0; border-top: 0; border-radius: 0 0 0 9px; }
+    .qr-frame .c4 { bottom: 8px; right: 8px; border-left: 0; border-top: 0; border-radius: 0 0 9px 0; }
+    .scan-line {
+      position: absolute; left: 10px; right: 10px; height: 46px; top: 0; pointer-events: none;
+      background: linear-gradient(to bottom, transparent, rgba(124, 106, 230, .38) 70%, rgba(124, 106, 230, .9));
+      border-bottom: 2px solid #7C6AE6; animation: sweep 3.2s ease-in-out infinite;
+    }
+    .scanner[data-state="scam"] .qr-frame .corner { border-color: #E5456B; }
+    .scanner[data-state="scam"] .scan-line { background: linear-gradient(to bottom, transparent, rgba(229, 69, 107, .3) 70%, rgba(229, 69, 107, .9)); border-color: #E5456B; }
+    .scanner[data-state="scam"] .qr-frame svg { color: #8A1F3C; }
+    :root[data-theme="dark"] .scanner[data-state="scam"] .qr-frame svg { color: #FFB0BF; }
+    .scanner-verdict { margin-top: 16px; padding: 14px 16px; border-radius: 16px; border: 1px solid var(--safe-line); background: var(--safe-bg); color: var(--safe-ink); transition: background .5s, color .5s, border-color .5s; }
+    .scanner[data-state="scam"] .scanner-verdict { border-color: var(--danger-line); background: var(--danger-bg); color: var(--danger-ink); }
+    .scanner-verdict strong { display: flex; align-items: center; gap: 8px; font-family: var(--font-display); font-size: 1.05rem; }
+    .scanner-verdict small { display: block; margin-top: 3px; font-size: .86rem; opacity: .92; }
+    .meter { height: 8px; border-radius: 99px; background: rgba(120, 110, 200, .18); margin-top: 11px; overflow: hidden; }
+    .meter b { display: block; height: 100%; width: 12%; border-radius: inherit; background: linear-gradient(90deg, #34D399, #38BDF8); transition: width .9s var(--ease), background .5s; }
+    .scanner[data-state="scam"] .meter b { width: 94%; background: linear-gradient(90deg, #FB923C, #F43F5E); }
+
+    /* ============ Sections ============ */
+    section { padding: clamp(44px, 7vw, 88px) 0; }
+    .sec-head { max-width: 62ch; margin-bottom: 32px; }
+    .sec-head h2 { font-size: clamp(1.9rem, 4vw, 2.9rem); font-weight: 800; letter-spacing: -.025em; }
+    .sec-head p { margin-top: 12px; color: var(--muted); font-size: 1.05rem; }
+
+    .reveal { opacity: 0; transform: translateY(26px); transition: opacity .8s var(--ease), transform .8s var(--ease); }
+    .reveal.in { opacity: 1; transform: none; }
+
+    .card {
+      background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px;
+      box-shadow: var(--shadow); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    }
+    .grid-2 > div > .card + .card { margin-top: 18px; }
+    .card h3 { font-size: 1.15rem; margin-bottom: 14px; display: flex; align-items: center; gap: 10px; }
+    .card h3 .ic { width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; background: var(--grad-brand); color: var(--btn-text); }
+    :root[data-theme="dark"] .card h3 .ic { color: #fff; }
+
+    /* KPIs */
+    .kpis { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; margin-bottom: 26px; }
+    .kpi { padding: 18px 18px 16px; border-radius: var(--radius); background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow); position: relative; overflow: hidden; }
+    .kpi::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--grad-brand); opacity: .85; }
+    .kpi .val { font-family: var(--font-display); font-size: clamp(1.7rem, 3vw, 2.3rem); font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+    .kpi .label { margin-top: 8px; color: var(--muted); font-size: .86rem; font-weight: 600; }
+    .kpi.k-danger .val { color: var(--danger-ink); }
+    .kpi.k-warn .val { color: var(--warn-ink); }
+
+    /* Tabs */
+    .tabs { display: inline-flex; gap: 4px; padding: 5px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); margin-bottom: 22px; max-width: 100%; overflow-x: auto; }
+    .tab-btn {
+      display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; border: 0; cursor: pointer; background: transparent;
+      color: var(--muted); font: 700 .93rem var(--font-body); padding: 10px 16px; border-radius: 12px; transition: color .2s, background .2s;
+    }
+    .tab-btn:hover { color: var(--ink); }
+    .tab-btn.active { background-image: var(--btn-primary); color: var(--btn-text); box-shadow: 0 8px 18px -10px rgba(90, 70, 220, .7); }
+    .panel { display: none; }
+    .panel.active { display: block; animation: panelIn .45s var(--ease); }
+    .grid-2 { display: grid; grid-template-columns: 1.05fr .95fr; gap: 20px; align-items: start; }
+    .grid-2 > * { min-width: 0; }
+
+    /* Forms */
+    label.lbl { display: block; font-size: .86rem; font-weight: 700; color: var(--muted); margin: 14px 0 6px; }
+    input[type=text], input[type=number], select, textarea {
+      width: 100%; padding: 11px 13px; border-radius: var(--radius-sm); border: 1px solid var(--line);
+      background: var(--field); color: var(--ink); font: 500 .95rem var(--font-body); transition: border-color .2s, box-shadow .2s;
+    }
+    input::placeholder, textarea::placeholder { color: var(--muted); opacity: .7; }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: #8F7CF0; box-shadow: 0 0 0 4px rgba(143, 124, 240, .22); }
+    input[type=file] { width: 100%; font: 500 .88rem var(--font-body); color: var(--muted); }
+    input[type=file]::file-selector-button { margin-right: 12px; border: 0; padding: 9px 14px; border-radius: 10px; font: 700 .85rem var(--font-body); color: var(--btn-text); background-image: var(--btn-primary); cursor: pointer; }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+    .switch { display: inline-flex; align-items: center; gap: 8px; font-size: .88rem; font-weight: 600; color: var(--muted); cursor: pointer; }
+    .switch input { accent-color: #7C6AE6; width: 17px; height: 17px; }
+    .hint { font-size: .86rem; color: var(--muted); }
+    video { width: 100%; border-radius: 14px; border: 1px solid var(--line); background: #000; max-height: 270px; object-fit: cover; margin-bottom: 8px; }
+
+    /* Samples */
+    .sample-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+    .sample-card { padding: 12px; border-radius: 14px; background: var(--field); border: 1px solid var(--line); text-align: center; transition: transform .25s var(--ease), border-color .25s; }
+    .sample-card:hover { transform: translateY(-4px); border-color: #9A8AF2; }
+    .sample-card img { width: 100%; max-width: 112px; aspect-ratio: 1; background: #fff; padding: 5px; border-radius: 10px; }
+    .sample-card .t { font-size: .82rem; font-weight: 600; min-height: 38px; margin: 8px 0; line-height: 1.3; }
+    .tag { display: inline-block; font-size: .72rem; font-weight: 700; padding: 3px 9px; border-radius: 99px; margin-bottom: 8px; }
+    .tag.scam { background: var(--danger-bg); color: var(--danger-ink); }
+    .tag.legit { background: var(--safe-bg); color: var(--safe-ink); }
+
+    /* Results */
+    .empty { display: grid; place-items: center; text-align: center; gap: 12px; padding: 34px 14px; color: var(--muted); }
+    .empty .ring { width: 74px; height: 74px; border-radius: 50%; display: grid; place-items: center; background: var(--code-bg); color: var(--link); }
+    .empty .ring svg { width: 32px; height: 32px; }
+    .skeleton { height: 140px; border-radius: 14px; background: linear-gradient(100deg, var(--code-bg) 30%, transparent 50%, var(--code-bg) 70%); background-size: 220% 100%; animation: shimmer 1.2s linear infinite; }
+    .result { padding: 18px; border-radius: 16px; border: 1px solid var(--line); animation: panelIn .45s var(--ease); }
+    .result.CRITICAL, .result.HIGH { background: var(--danger-bg); border-color: var(--danger-line); color: var(--danger-ink); }
+    .result.CRITICAL { box-shadow: 0 0 0 4px rgba(244, 63, 94, .1), 0 18px 40px -22px rgba(244, 63, 94, .6); }
+    .result.WARNING { background: var(--warn-bg); border-color: var(--warn-line); color: var(--warn-ink); }
+    .result.SAFE, .result.LOW { background: var(--safe-bg); border-color: var(--safe-line); color: var(--safe-ink); }
+    .result .body { color: var(--ink); }
+    .res-top { display: flex; gap: 16px; align-items: center; }
+    .gauge { --p: 0; width: 84px; height: 84px; border-radius: 50%; flex: none; display: grid; place-items: center; position: relative;
+      background: conic-gradient(currentColor calc(var(--p) * 1%), rgba(128, 120, 200, .2) 0); }
+    .gauge::before { content: ''; position: absolute; inset: 9px; border-radius: 50%; background: var(--card-solid); }
+    .gauge b { position: relative; font-family: var(--font-display); font-size: 1.4rem; color: var(--ink); }
+    .res-title { font-family: var(--font-display); font-weight: 800; font-size: 1.3rem; display: flex; align-items: center; gap: 8px; }
+    .res-sub { margin-top: 4px; font-weight: 600; font-size: .95rem; color: var(--ink); }
+    .facts { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 16px 0 4px; font-size: .88rem; color: var(--ink); }
+    .facts dt { color: var(--muted); font-weight: 700; }
+    .facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+    ul.reasons { margin: 12px 0 0; padding-left: 20px; font-size: .9rem; color: var(--ink); }
+    ul.reasons li + li { margin-top: 5px; }
+
+    /* Table */
+    .table-wrap { overflow-x: auto; border-radius: 12px; }
+    table { width: 100%; border-collapse: collapse; font-size: .86rem; }
+    th { text-align: left; color: var(--muted); font-weight: 700; padding: 10px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+    td { padding: 11px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    tbody tr { transition: background .2s; }
+    tbody tr:hover { background: var(--code-bg); }
+    .chip { display: inline-block; font-size: .75rem; font-weight: 700; padding: 3px 10px; border-radius: 99px; background: var(--code-bg); color: var(--link); white-space: nowrap; }
+
+    /* ============ How it works (timeline fills on scroll) ============ */
+    .steps { position: relative; display: grid; gap: 22px; padding-left: 56px; max-width: 820px; }
+    .steps::before, .steps::after { content: ''; position: absolute; left: 19px; top: 8px; bottom: 8px; width: 3px; border-radius: 3px; }
+    .steps::before { background: var(--line); }
+    .steps::after { background: var(--grad-brand); transform-origin: top; transform: scaleY(var(--fill, 0)); }
+    .step { position: relative; padding: 20px 22px; border-radius: var(--radius); background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow); }
+    .step .n { z-index: 2; position: absolute; left: -56px; top: 14px; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--card-solid); border: 2px solid var(--line); font: 800 1rem var(--font-display); color: var(--muted); transition: all .4s var(--ease); }
+    .step.on .n { background: var(--grad-brand); color: var(--btn-text); border-color: transparent; transform: scale(1.08); }
+    :root[data-theme="dark"] .step.on .n { color: #fff; }
+    .step h3 { font-size: 1.15rem; margin-bottom: 6px; }
+    .step p { color: var(--muted); }
+
+    /* ============ Help ============ */
+    .help-tools { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 20px; }
+    .search { position: relative; flex: 1 1 280px; max-width: 420px; }
+    .search svg { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--muted); }
+    .search input { padding-left: 42px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .chip-btn { border: 1px solid var(--line); background: var(--card); color: var(--muted); font: 700 .84rem var(--font-body); padding: 8px 14px; border-radius: 99px; cursor: pointer; transition: all .2s; }
+    .chip-btn:hover { color: var(--ink); }
+    .chip-btn.active { background-image: var(--btn-primary); color: var(--btn-text); border-color: transparent; }
+    .faq { display: grid; gap: 10px; }
+    details.q { background: var(--card); border: 1px solid var(--line); border-radius: 15px; transition: border-color .25s, box-shadow .25s; }
+    details.q[open] { border-color: #9A8AF2; box-shadow: var(--shadow); }
+    details.q summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 12px; padding: 16px 18px; font-weight: 700; }
+    details.q summary::-webkit-details-marker { display: none; }
+    details.q summary .cat { margin-left: auto; font-size: .72rem; font-weight: 700; color: var(--link); background: var(--code-bg); padding: 3px 10px; border-radius: 99px; white-space: nowrap; }
+    details.q summary .chev { width: 20px; height: 20px; color: var(--muted); transition: transform .3s var(--ease); flex: none; }
+    details.q[open] summary .chev { transform: rotate(90deg); }
+    .ans { padding: 0 18px 18px 50px; color: var(--muted); max-width: 78ch; }
+    .ans p + p, .ans ul, .ans dl { margin-top: 10px; }
+    .ans ul { padding-left: 18px; }
+    .ans li + li { margin-top: 4px; }
+    .ans strong { color: var(--ink); }
+    .ans dl { display: grid; grid-template-columns: minmax(130px, auto) 1fr; gap: 8px 16px; }
+    .ans dt { color: var(--ink); font-weight: 700; }
+    .ans dd { margin: 0; }
+    .none { text-align: center; padding: 26px; color: var(--muted); }
+
+    .callout { margin-top: 26px; display: flex; flex-wrap: wrap; align-items: center; gap: 16px; justify-content: space-between; padding: 22px 24px; border-radius: var(--radius); background: var(--grad-brand); color: var(--btn-text); }
+    :root[data-theme="dark"] .callout { color: #fff; }
+    .callout h3 { font-size: 1.25rem; }
+    .callout p { opacity: .92; margin-top: 4px; }
+    .callout .btn { background-image: none; background-color: rgba(255, 255, 255, .9); color: #27224D; }
+    :root[data-theme="dark"] .callout .btn { background-color: #fff; }
+
+    footer { padding: 38px 0 54px; border-top: 1px solid var(--line); color: var(--muted); font-size: .9rem; }
+    footer .wrap { display: flex; flex-wrap: wrap; gap: 12px 24px; justify-content: space-between; }
+
+    /* Toasts */
+    #toasts { position: fixed; right: 18px; bottom: 18px; z-index: 80; display: grid; gap: 10px; }
+    .toast { max-width: 340px; padding: 13px 16px; border-radius: 14px; font-weight: 600; font-size: .92rem; background: var(--card-solid); color: var(--ink); border: 1px solid var(--line); box-shadow: var(--shadow); animation: toastIn .35s var(--ease); }
+    .toast.error { border-color: var(--danger-line); background: var(--danger-bg); color: var(--danger-ink); }
+    .toast.ok { border-color: var(--safe-line); background: var(--safe-bg); color: var(--safe-ink); }
+
+    /* Motion */
+    @keyframes sweep { 0% { top: -4%; } 50% { top: 84%; } 100% { top: -4%; } }
+    @keyframes pulse { 50% { opacity: .35; transform: scale(.8); } }
+    @keyframes panelIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+    @keyframes toastIn { from { opacity: 0; transform: translateY(12px) scale(.96); } to { opacity: 1; transform: none; } }
+    @keyframes shimmer { to { background-position: -220% 0; } }
+
+    /* ============ Responsive ============ */
+    @media (max-width: 980px) {
+      .hero-in, .grid-2 { grid-template-columns: 1fr; }
+      .kpis { grid-template-columns: repeat(2, 1fr); }
+      .kpis .kpi:last-child { grid-column: 1 / -1; }
+    }
+    @media (max-width: 760px) {
+      .nav-in { flex-wrap: wrap; row-gap: 6px; }
+      .nav-links { order: 3; width: 100%; margin: 0; overflow-x: auto; padding-bottom: 4px; }
+      .nav-end .pill { display: none; }
+      .row-2 { grid-template-columns: 1fr; }
+      .ans { padding-left: 18px; }
+      .ans dl { grid-template-columns: 1fr; gap: 2px; }
+      .ans dd { margin-bottom: 8px; }
+      details.q summary .cat { display: none; }
+      .steps { padding-left: 46px; }
+      .steps::before, .steps::after { left: 14px; }
+      .step .n { left: -46px; width: 34px; height: 34px; }
+      html { scroll-padding-top: 118px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
+      .reveal { opacity: 1; transform: none; }
+    }
   </style>
 </head>
 <body>
-  <header>
-    <div class="brand">
-      <h1>🛡️ UPI Fraud Shield <span class="badge">AI/ML + QR Threat Intel + Blockchain</span></h1>
-      <p>SMOTE Random Forest · Isolation Forest Zero-Day · NLP Fake QR Detector · SHA-256 Immutable Ledger</p>
-    </div>
-    <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
-      <span id="chainStatusBadge" class="badge ok">⛓️ Blockchain: Checking...</span>
-      <span class="badge">Flask API :5000</span>
-      <a href="/download" class="btn" style="text-decoration:none; padding:7px 14px; font-size:0.82rem;">⬇️ Download Project ZIP</a>
+  <!-- Icon sprite -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7.5 3v5.5c0 4.6-3.1 8.2-7.5 9.5-4.4-1.3-7.5-4.9-7.5-9.5V6L12 3z"/><path d="M8.8 12.2l2.2 2.2 4.2-4.4"/></symbol>
+      <symbol id="i-qr" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="6" height="6" rx="1.2"/><rect x="14.5" y="3.5" width="6" height="6" rx="1.2"/><rect x="3.5" y="14.5" width="6" height="6" rx="1.2"/><path d="M14.5 14.5h2.5v2.5h-2.5zM20.5 14.5v0M14.5 20.5h2.5M20.5 17.5v3"/></symbol>
+      <symbol id="i-card" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 10h18M7 15h3"/></symbol>
+      <symbol id="i-chain" viewBox="0 0 24 24"><path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 00-5.7 0l-3 3A4 4 0 0011 18.7l1-1"/></symbol>
+      <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6"/></symbol>
+      <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 019.5 4a8.5 8.5 0 1010.5 10.5z"/></symbol>
+      <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.6 2.6 0 015 .8c0 1.7-2.5 2.2-2.5 3.7M12 17.2v.1"/></symbol>
+      <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8h3l1.5-2.5h7L17 8h3a1 1 0 011 1v9a1 1 0 01-1 1H4a1 1 0 01-1-1V9a1 1 0 011-1z"/><circle cx="12" cy="13" r="3.6"/></symbol>
+      <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2.5"/></symbol>
+      <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></symbol>
+      <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2.8L5 13.5h6l-1 7.7 8-10.7h-6l1-7.7z"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.7 2.7L16 9.5"/></symbol>
+      <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3.5l9.5 16.5h-19L12 3.5z"/><path d="M12 10v4.5M12 17.4v.1"/></symbol>
+      <symbol id="i-store" viewBox="0 0 24 24"><path d="M4 9l1.5-5h13L20 9M4 9v10.5h16V9M4 9c0 1.7 1.3 2.5 2.7 2.5S9.3 10.7 9.3 9c0 1.7 1.3 2.5 2.7 2.5s2.7-.8 2.7-2.5c0 1.7 1.3 2.5 2.7 2.5S20 10.7 20 9M10 19.5v-4.5h4v4.5"/></symbol>
+      <symbol id="i-ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></symbol>
+      <symbol id="i-reset" viewBox="0 0 24 24"><path d="M4 12a8 8 0 108-8H8M8 4L5 7l3 3"/></symbol>
+      <symbol id="i-flask" viewBox="0 0 24 24"><path d="M9.5 3.5h5M10.5 3.5v6L5 19a1.5 1.5 0 001.3 2.2h11.4A1.5 1.5 0 0019 19l-5.5-9.5v-6M8 15h8"/></symbol>
+      <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+      <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 017 0v2.5"/></symbol>
+      <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16z"/></symbol>
+    </defs>
+  </svg>
+
+  <div class="progress" id="progress" aria-hidden="true"></div>
+  <div class="aurora" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+
+  <header class="nav" id="nav">
+    <div class="wrap nav-in">
+      <a class="brand" href="#home" aria-label="UPI Fraud Shield home">
+        <span class="brand-mark"><svg class="i" style="width:22px;height:22px"><use href="#i-shield"/></svg></span>
+        UPI Fraud Shield
+      </a>
+      <nav class="nav-links" aria-label="Sections">
+        <a href="#home" data-spy="home">Home</a>
+        <a href="#console" data-spy="console">Console</a>
+        <a href="#how" data-spy="how">How it works</a>
+        <a href="#help" data-spy="help">Help</a>
+      </nav>
+      <div class="nav-end">
+        <span id="chainStatusBadge" class="pill ok"><span class="dot"></span>Ledger: checking</span>
+        <button class="theme-toggle" id="themeToggle" role="switch" aria-checked="false" aria-label="Dark mode" title="Switch light / dark theme">
+          <svg class="i sun"><use href="#i-sun"/></svg>
+          <svg class="i moon"><use href="#i-moon"/></svg>
+        </button>
+      </div>
     </div>
   </header>
 
-  <div class="container">
-    <div class="kpi-grid">
-      <div class="kpi"><div class="label">Transactions Screened</div><div class="val" id="kpiTx">0</div></div>
-      <div class="kpi"><div class="label">Fraudulent Tx Blocked</div><div class="val" style="color:var(--danger)" id="kpiFraud">0</div></div>
-      <div class="kpi"><div class="label">QR Codes Scanned</div><div class="val" id="kpiQr">0</div></div>
-      <div class="kpi"><div class="label">Fake QR Alerts Triggered</div><div class="val" style="color:var(--warn)" id="kpiScamQr">0</div></div>
-      <div class="kpi"><div class="label">Blockchain Blocks</div><div class="val" style="color:var(--accent-2)" id="kpiBlocks">0</div></div>
-    </div>
-
-    <div class="tabs">
-      <button class="tab-btn active" onclick="switchTab('qr', this)">📷 Fake QR Scanner & Alerts</button>
-      <button class="tab-btn" onclick="switchTab('tx', this)">💳 Transaction Fraud Screener</button>
-      <button class="tab-btn" onclick="switchTab('chain', this)">⛓️ Blockchain Ledger & Tamper Lab</button>
-    </div>
-
-    <!-- TAB 1: FAKE QR SCANNER -->
-    <div id="tab-qr" class="panel active">
-      <div class="grid-2">
+  <main>
+    <!-- ============ HERO ============ -->
+    <section class="hero" id="home" data-section>
+      <div class="wrap hero-in">
         <div>
-          <div class="card">
-            <h2>📷 Scan QR Code (Camera, Upload, or URI)</h2>
-            <div style="display:flex; gap:8px; margin-bottom:10px; flex-wrap:wrap;">
-              <button class="btn" onclick="startCamera()">🎥 Start Live Camera Scan</button>
-              <button class="btn btn-secondary" onclick="stopCamera()">⏹ Stop Camera</button>
-              <label style="margin:0; display:inline-flex; align-items:center; gap:6px; cursor:pointer;">
-                <input type="checkbox" id="soundAlertToggle" checked style="width:auto;" /> 🔊 Siren Sound on Scam
-              </label>
-            </div>
-            <video id="qrVideo" playsinline style="display:none;"></video>
-            <canvas id="qrCanvas" style="display:none;"></canvas>
-            <p id="camStatus" style="font-size:0.8rem; color:var(--muted); margin-bottom:10px;"></p>
-
-            <label>Upload QR Image (PNG / JPG)</label>
-            <div style="display:flex; gap:8px;">
-              <input type="file" id="qrFileInput" accept="image/*" />
-              <button class="btn" onclick="scanUploadedQR()">Scan Image</button>
-            </div>
-
-            <label>Or Paste Raw UPI URI / QR Payload</label>
-            <textarea id="qrPayloadInput" rows="2" placeholder="upi://pay?pa=...&pn=...&am=..."></textarea>
-            <div style="margin-top:8px; display:flex; gap:8px;">
-              <button class="btn" onclick="scanTextQR()">🔍 Analyze QR Payload</button>
-            </div>
+          <h1>Check the QR <span class="grad">before you pay.</span></h1>
+          <p class="lead">Scan a UPI QR code or screen a transaction and get a clear safe or scam verdict in seconds. We catch fake collect requests, phishing links and swapped merchant stickers.</p>
+          <div class="hero-cta">
+            <button class="btn btn-lg" onclick="goConsole('qr')"><svg class="i"><use href="#i-qr"/></svg>Scan a QR code</button>
+            <button class="btn btn-lg btn-ghost" onclick="goConsole('tx')"><svg class="i"><use href="#i-card"/></svg>Screen a transaction</button>
           </div>
-
-          <div class="card">
-            <h2>🧪 1-Click Sample QR Test Gallery (Legit vs Scam)</h2>
-            <div id="sampleQrGrid" class="sample-grid"></div>
+          <div class="hero-notes">
+            <span><svg class="i"><use href="#i-spark"/></svg>Machine learning on every scan</span>
+            <span><svg class="i"><use href="#i-lock"/></svg>Tamper-proof scam registry</span>
           </div>
         </div>
 
-        <div>
-          <div class="card">
-            <h2>🚨 Real-Time QR Threat Analysis & Alert</h2>
-            <div id="qrResultContainer">
-              <p style="color:var(--muted); font-size:0.9rem;">Scan a live QR code, upload a QR image, or click any sample QR on the left to test real-time fake QR alerts.</p>
+        <div class="scanner" id="heroScanner" data-state="safe" aria-label="Live demo of a QR scan">
+          <div class="scanner-top"><span>Live demo</span><span id="heroTime">Scanning</span></div>
+          <div class="qr-frame">
+            <svg id="heroQr" viewBox="0 0 25 25" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true"></svg>
+            <span class="corner c1"></span><span class="corner c2"></span><span class="corner c3"></span><span class="corner c4"></span>
+            <div class="scan-line"></div>
+          </div>
+          <div class="scanner-verdict" role="status" aria-live="polite">
+            <strong><svg class="i" id="heroIcon"><use href="#i-check"/></svg><span id="heroTitle">Verified merchant</span></strong>
+            <small id="heroDetail">dmart.retail@icici matches its signed on-chain record.</small>
+            <div class="meter"><b></b></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ CONSOLE ============ -->
+    <section id="console" data-section>
+      <div class="wrap">
+        <div class="sec-head reveal">
+          <h2>Try it on a real payment</h2>
+          <p>Pick a tool, run a check, and read the result. Numbers update as you work.</p>
+        </div>
+
+        <div class="kpis reveal">
+          <div class="kpi"><div class="val" id="kpiTx">0</div><div class="label">Transactions screened</div></div>
+          <div class="kpi k-danger"><div class="val" id="kpiFraud">0</div><div class="label">Fraud blocked</div></div>
+          <div class="kpi"><div class="val" id="kpiQr">0</div><div class="label">QR codes scanned</div></div>
+          <div class="kpi k-warn"><div class="val" id="kpiScamQr">0</div><div class="label">Fake QR alerts</div></div>
+          <div class="kpi"><div class="val" id="kpiBlocks">0</div><div class="label">Ledger blocks</div></div>
+        </div>
+
+        <div class="tabs reveal" role="tablist">
+          <button class="tab-btn active" role="tab" data-tab="qr" onclick="switchTab('qr', this)"><svg class="i"><use href="#i-qr"/></svg>QR scanner</button>
+          <button class="tab-btn" role="tab" data-tab="tx" onclick="switchTab('tx', this)"><svg class="i"><use href="#i-card"/></svg>Transaction check</button>
+          <button class="tab-btn" role="tab" data-tab="chain" onclick="switchTab('chain', this)"><svg class="i"><use href="#i-chain"/></svg>Ledger and tamper lab</button>
+        </div>
+
+        <!-- TAB 1: QR -->
+        <div id="tab-qr" class="panel active">
+          <div class="grid-2">
+            <div>
+              <div class="card">
+                <h3><span class="ic"><svg class="i"><use href="#i-qr"/></svg></span>Scan a QR code</h3>
+                <div class="btn-row" style="margin-top:0">
+                  <button class="btn" onclick="startCamera()"><svg class="i"><use href="#i-camera"/></svg>Start camera</button>
+                  <button class="btn btn-ghost" onclick="stopCamera()"><svg class="i"><use href="#i-stop"/></svg>Stop camera</button>
+                  <label class="switch"><input type="checkbox" id="soundAlertToggle" checked /> Play siren on scam</label>
+                </div>
+                <video id="qrVideo" playsinline style="display:none; margin-top:14px"></video>
+                <canvas id="qrCanvas" style="display:none"></canvas>
+                <p id="camStatus" class="hint" style="margin-top:8px" aria-live="polite"></p>
+
+                <label class="lbl" for="qrFileInput">Upload a QR image (PNG or JPG)</label>
+                <div class="btn-row" style="margin-top:0; flex-wrap:nowrap; align-items:center">
+                  <input type="file" id="qrFileInput" accept="image/*" />
+                  <button class="btn btn-sm" style="white-space:nowrap" onclick="scanUploadedQR()">Scan image</button>
+                </div>
+
+                <label class="lbl" for="qrPayloadInput">Or paste a UPI link or QR text</label>
+                <textarea id="qrPayloadInput" rows="2" placeholder="upi://pay?pa=name@bank&pn=Shop+Name&am=250"></textarea>
+                <div class="btn-row"><button class="btn" onclick="scanTextQR()"><svg class="i"><use href="#i-search"/></svg>Analyze payload</button></div>
+              </div>
+
+              <div class="card">
+                <h3><span class="ic"><svg class="i"><use href="#i-flask"/></svg></span>Sample QR codes to try</h3>
+                <div id="sampleQrGrid" class="sample-grid"></div>
+              </div>
+            </div>
+
+            <div class="card" style="position:sticky; top:96px">
+              <h3><span class="ic"><svg class="i"><use href="#i-alert"/></svg></span>Threat analysis</h3>
+              <div id="qrResultContainer">
+                <div class="empty"><div class="ring"><svg class="i"><use href="#i-qr"/></svg></div><p>Scan a code, upload an image, or click a sample.<br>Your verdict will show up here.</p></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 2: TX -->
+        <div id="tab-tx" class="panel">
+          <div class="grid-2">
+            <div class="card">
+              <h3><span class="ic"><svg class="i"><use href="#i-card"/></svg></span>Screen a UPI transaction</h3>
+              <div class="btn-row" style="margin-top:0">
+                <button class="btn btn-safe btn-sm" onclick="fillTxPreset('genuine')">Load a genuine example</button>
+                <button class="btn btn-danger btn-sm" onclick="fillTxPreset('fraud')">Load a risky example</button>
+              </div>
+              <div class="row-2">
+                <div><label class="lbl" for="txAmount">Amount (₹)</label><input type="number" id="txAmount" value="1250" /></div>
+                <div><label class="lbl" for="txFreq">Payments per hour</label><input type="number" step="0.1" id="txFreq" value="1.5" /></div>
+              </div>
+              <div class="row-2">
+                <div><label class="lbl" for="txLoc">Location</label><select id="txLoc"><option value="0">Usual location</option><option value="1">Different from usual</option></select></div>
+                <div><label class="lbl" for="txHour">Hour of day (0–23)</label><input type="number" id="txHour" min="0" max="23" value="14" /></div>
+              </div>
+              <div class="row-2">
+                <div><label class="lbl" for="txDev">Device</label><select id="txDev"><option value="0">Known device</option><option value="1">New device</option></select></div>
+                <div><label class="lbl" for="txFail">Failed PIN attempts</label><input type="number" id="txFail" min="0" max="10" value="0" /></div>
+              </div>
+              <div class="row-2">
+                <div><label class="lbl" for="txAge">Account age (days)</label><input type="number" id="txAge" value="540" /></div>
+                <div><label class="lbl" for="txRisk">Who is being paid</label><select id="txRisk"><option value="1">Verified merchant</option><option value="2">Another person</option><option value="3">Unverified or high risk</option></select></div>
+              </div>
+              <label class="lbl" for="txVpa">Payee UPI ID (optional, checked against the scam registry)</label>
+              <input type="text" id="txVpa" placeholder="dmart.retail@icici" />
+              <div class="btn-row"><button class="btn btn-lg" onclick="submitTransaction()"><svg class="i"><use href="#i-bolt"/></svg>Check this transaction</button></div>
+            </div>
+
+            <div class="card" style="position:sticky; top:96px">
+              <h3><span class="ic"><svg class="i"><use href="#i-shield"/></svg></span>Verdict</h3>
+              <div id="txResultContainer">
+                <div class="empty"><div class="ring"><svg class="i"><use href="#i-card"/></svg></div><p>Fill in the details and run the check.<br>You will see a risk score and the reasons behind it.</p></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 3: CHAIN -->
+        <div id="tab-chain" class="panel">
+          <div class="grid-2">
+            <div class="card">
+              <h3><span class="ic"><svg class="i"><use href="#i-store"/></svg></span>Register a verified merchant</h3>
+              <p class="hint">Creates a signed QR code and records it on the ledger, so a swapped sticker can be caught later.</p>
+              <label class="lbl" for="regVpa">Merchant UPI ID</label><input type="text" id="regVpa" placeholder="freshmart.store@icici" />
+              <label class="lbl" for="regName">Business name</label><input type="text" id="regName" placeholder="FreshMart Organics" />
+              <label class="lbl" for="regMcc">Merchant category code</label><input type="text" id="regMcc" value="5411" />
+              <div class="btn-row"><button class="btn btn-safe" onclick="registerMerchant()"><svg class="i"><use href="#i-check"/></svg>Register on ledger</button></div>
+              <div id="regMerchantOut" style="margin-top:14px"></div>
+            </div>
+
+            <div class="card">
+              <h3><span class="ic"><svg class="i"><use href="#i-ban"/></svg></span>Report a scam and test tampering</h3>
+              <label class="lbl" for="blkVpa">Scam UPI ID to blacklist</label><input type="text" id="blkVpa" placeholder="fake.support99@ybl" />
+              <label class="lbl" for="blkReason">Reason</label><input type="text" id="blkReason" value="Fake customer support collect scam" />
+              <div class="btn-row">
+                <button class="btn btn-danger" onclick="blacklistVpa()"><svg class="i"><use href="#i-ban"/></svg>Blacklist this ID</button>
+                <button class="btn btn-ghost" onclick="tamperBlockDemo()"><svg class="i"><use href="#i-flask"/></svg>Tamper with block 1</button>
+                <button class="btn btn-ghost" onclick="resetChainDemo()"><svg class="i"><use href="#i-reset"/></svg>Reset ledger</button>
+              </div>
+              <div id="chainVerifyOut" style="margin-top:14px"></div>
+            </div>
+          </div>
+
+          <div class="card" style="margin-top:20px">
+            <h3><span class="ic"><svg class="i"><use href="#i-chain"/></svg></span>Ledger blocks</h3>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Block</th><th>Event</th><th>Time (UTC)</th><th>Details</th><th>Hash</th></tr></thead>
+                <tbody id="chainTableBody"></tbody>
+              </table>
             </div>
           </div>
         </div>
       </div>
+    </section>
+
+    <!-- ============ HOW IT WORKS ============ -->
+    <section id="how" data-section>
+      <div class="wrap">
+        <div class="sec-head reveal">
+          <h2>What happens when you scan</h2>
+          <p>Every check goes through the same four stages, usually in under a second.</p>
+        </div>
+        <div class="steps" id="steps">
+          <div class="step"><span class="n">1</span><h3>Read the code</h3><p>The QR image is decoded into its UPI link. We pull out the payee ID, name, amount and any signature it carries.</p></div>
+          <div class="step"><span class="n">2</span><h3>Score the risk</h3><p>A machine-learning model reads the wording and structure of the link. Urgent KYC fees, refund promises and strange web addresses push the score up.</p></div>
+          <div class="step"><span class="n">3</span><h3>Check the ledger</h3><p>The payee and code are compared with a tamper-proof registry of reported scams and signed merchants. A match settles the verdict immediately.</p></div>
+          <div class="step"><span class="n">4</span><h3>Show the verdict</h3><p>You get Safe, Suspicious or Scam, a 0–100 threat score, and the plain-language reasons. Confirmed scams are recorded so the next person is protected too.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ HELP ============ -->
+    <section id="help" data-section>
+      <div class="wrap">
+        <div class="sec-head reveal">
+          <h2>Help and guide</h2>
+          <p>What each screen does, what every field means, and how to read a result. Search or pick a topic.</p>
+        </div>
+        <div class="help-tools reveal">
+          <div class="search">
+            <svg class="i"><use href="#i-search"/></svg>
+            <input type="text" id="helpSearch" placeholder="Search help, for example “collect request”" aria-label="Search help" />
+          </div>
+          <div class="chips" id="helpChips" role="group" aria-label="Help topics"></div>
+        </div>
+        <div class="faq reveal" id="faq"></div>
+        <div class="callout reveal">
+          <div><h3>Not sure about a payment?</h3><p>When in doubt, don’t pay. Run the check first, then decide.</p></div>
+          <button class="btn" onclick="goConsole('qr')">Open the scanner</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <span>UPI Fraud Shield · QR threat scanner, transaction screening and a tamper-proof ledger.</span>
+      <span>Never share your UPI PIN. You do not need it to receive money.</span>
     </div>
+  </footer>
 
-    <!-- TAB 2: TRANSACTION SCREENER -->
-    <div id="tab-tx" class="panel">
-      <div class="grid-2">
-        <div class="card">
-          <h2>💳 Screen a UPI Transaction (SMOTE Random Forest + Isolation Forest)</h2>
-          <div style="display:flex; gap:8px; margin-bottom:10px; flex-wrap:wrap;">
-            <button class="btn btn-safe" onclick="fillTxPreset('genuine')">Load Genuine Preset</button>
-            <button class="btn btn-danger" onclick="fillTxPreset('fraud')">Load High-Risk Fraud Preset</button>
-          </div>
-          <div class="row-2">
-            <div><label>Amount (INR ₹)</label><input type="number" id="txAmount" value="1250" /></div>
-            <div><label>Time Frequency (tx/hr)</label><input type="number" step="0.1" id="txFreq" value="1.5" /></div>
-          </div>
-          <div class="row-2">
-            <div><label>Location Mismatch</label><select id="txLoc"><option value="0">0 - Home Location</option><option value="1">1 - Mismatch Detected</option></select></div>
-            <div><label>Transaction Hour (0-23)</label><input type="number" id="txHour" min="0" max="23" value="14" /></div>
-          </div>
-          <div class="row-2">
-            <div><label>Device Changed</label><select id="txDev"><option value="0">0 - Known Device</option><option value="1">1 - New Device</option></select></div>
-            <div><label>Failed PIN Attempts</label><input type="number" id="txFail" min="0" max="10" value="0" /></div>
-          </div>
-          <div class="row-2">
-            <div><label>Account Age (Days)</label><input type="number" id="txAge" value="540" /></div>
-            <div><label>Merchant Risk Level</label><select id="txRisk"><option value="1">1 - Verified Merchant</option><option value="2">2 - Peer / Medium</option><option value="3">3 - Unverified / High</option></select></div>
-          </div>
-          <label>Payee VPA (optional, checked against Blockchain Blacklist)</label>
-          <input type="text" id="txVpa" placeholder="e.g. dmart.retail@icici or kyc.update.sbi@ybl" />
-          <div style="margin-top:14px;">
-            <button class="btn" onclick="submitTransaction()">⚡ Check Transaction in Real Time</button>
-          </div>
-        </div>
-
-        <div class="card">
-          <h2>📊 ML Screening Verdict & Blockchain Anchor</h2>
-          <div id="txResultContainer">
-            <p style="color:var(--muted); font-size:0.9rem;">Submit transaction details to see Random Forest fraud probability, Isolation Forest zero-day score, explainable reasons, and immutable blockchain logging.</p>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- TAB 3: BLOCKCHAIN EXPLORER -->
-    <div id="tab-chain" class="panel">
-      <div class="grid-2">
-        <div class="card">
-          <h2>🏪 Register Verified Merchant QR (On-Chain Attestation)</h2>
-          <label>Merchant VPA</label><input type="text" id="regVpa" placeholder="freshmart.store@icici" />
-          <label>Merchant Business Name</label><input type="text" id="regName" placeholder="FreshMart Organics" />
-          <label>MCC Code</label><input type="text" id="regMcc" value="5411" />
-          <div style="margin-top:10px;"><button class="btn btn-safe" onclick="registerMerchant()">✅ Attest Merchant on Blockchain</button></div>
-          <div id="regMerchantOut" style="margin-top:12px;"></div>
-        </div>
-
-        <div class="card">
-          <h2>🚫 Report Scam VPA & 🧪 Tamper Detection Lab</h2>
-          <label>Scam VPA to Blacklist</label><input type="text" id="blkVpa" placeholder="fake.support99@ybl" />
-          <label>Scam Reason</label><input type="text" id="blkReason" value="Fake customer support collect scam" />
-          <div style="margin-top:10px; display:flex; gap:8px; flex-wrap:wrap;">
-            <button class="btn btn-danger" onclick="blacklistVpa()">🚨 Commit Blacklist Block</button>
-            <button class="btn btn-secondary" onclick="tamperBlockDemo()">🧪 Simulate Tamper on Block #1</button>
-            <button class="btn btn-secondary" onclick="resetChainDemo()">♻️ Reset Clean Chain</button>
-          </div>
-          <div id="chainVerifyOut" style="margin-top:12px;"></div>
-        </div>
-      </div>
-
-      <div class="card">
-        <h2>⛓️ Immutable Blockchain Ledger</h2>
-        <div style="overflow-x:auto;">
-          <table>
-            <thead><tr><th>Block #</th><th>Event Type</th><th>Timestamp (UTC)</th><th>Payload Summary</th><th>Block Hash</th></tr></thead>
-            <tbody id="chainTableBody"></tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-  </div>
+  <div id="toasts" aria-live="polite"></div>
 
   <script>
-    let camStream = null;
-    let camTimer = null;
+    /* ================= Helpers ================= */
+    const $ = (id) => document.getElementById(id);
+    const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const icon = (name) => `<svg class="i"><use href="#i-${name}"/></svg>`;
+
+    function toast(msg, type) {
+      const el = document.createElement('div');
+      el.className = 'toast ' + (type || '');
+      el.textContent = msg;
+      $('toasts').appendChild(el);
+      setTimeout(() => { el.style.transition = 'opacity .3s'; el.style.opacity = '0'; setTimeout(() => el.remove(), 320); }, 3800);
+    }
+
+    async function api(path, opts) {
+      try {
+        const res = await fetch(path, opts);
+        const data = await res.json();
+        if (!res.ok || data.error) { toast(data.error || 'Something went wrong. Try again.', 'error'); return null; }
+        return data;
+      } catch (e) {
+        toast('Cannot reach the server. Check that the Flask app is running.', 'error');
+        return null;
+      }
+    }
+    const postJson = (path, body) => api(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+
+    /* ================= Theme toggle ================= */
+    function applyTheme(t) {
+      document.documentElement.setAttribute('data-theme', t);
+      $('themeToggle').setAttribute('aria-checked', String(t === 'dark'));
+      try { localStorage.setItem('upi-theme', t); } catch (e) {}
+    }
+    $('themeToggle').addEventListener('click', () => {
+      applyTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+    });
+    $('themeToggle').setAttribute('aria-checked', String(document.documentElement.getAttribute('data-theme') === 'dark'));
+
+    /* ================= Scroll effects ================= */
+    const nav = $('nav'), prog = $('progress'), blobs = document.querySelectorAll('.aurora i'), stepsEl = $('steps');
+    const spyLinks = document.querySelectorAll('[data-spy]');
+    let ticking = false;
+    function onScroll() {
+      const y = window.scrollY, max = document.documentElement.scrollHeight - innerHeight;
+      prog.style.transform = `scaleX(${max > 0 ? y / max : 0})`;
+      nav.classList.toggle('scrolled', y > 8);
+      if (!reduceMotion) blobs.forEach((b, i) => { b.style.transform = `translate3d(0, ${-y * (0.06 + i * 0.045)}px, 0)`; });
+      /* timeline fill */
+      const r = stepsEl.getBoundingClientRect();
+      const fill = Math.min(1, Math.max(0, (innerHeight * 0.62 - r.top) / r.height));
+      stepsEl.style.setProperty('--fill', fill.toFixed(3));
+      stepsEl.querySelectorAll('.step').forEach((s) => {
+        const sr = s.getBoundingClientRect();
+        s.classList.toggle('on', sr.top < innerHeight * 0.62);
+      });
+      /* scrollspy */
+      let current = 'home';
+      document.querySelectorAll('[data-section]').forEach((s) => { if (s.getBoundingClientRect().top < innerHeight * 0.4) current = s.id; });
+      spyLinks.forEach((a) => a.classList.toggle('active', a.dataset.spy === current));
+      ticking = false;
+    }
+    addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(onScroll); } }, { passive: true });
+    addEventListener('resize', onScroll);
+    onScroll();
+
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } });
+    }, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
+    document.querySelectorAll('.reveal').forEach((el) => io.observe(el));
+
+    function goConsole(tab) {
+      const btn = document.querySelector(`.tab-btn[data-tab="${tab}"]`);
+      switchTab(tab, btn);
+      $('console').scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth' });
+    }
+
+    /* ================= Hero demo ================= */
+    (function buildHeroQr() {
+      const N = 25; let seed = 7;
+      const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      const finder = (x, y) => {
+        const boxes = [[0, 0], [N - 7, 0], [0, N - 7]];
+        for (const [bx, by] of boxes) {
+          const dx = x - bx, dy = y - by;
+          if (dx >= -1 && dx <= 7 && dy >= -1 && dy <= 7) {
+            if (dx < 0 || dy < 0 || dx > 6 || dy > 6) return 0;
+            const edge = dx === 0 || dy === 0 || dx === 6 || dy === 6;
+            const core = dx >= 2 && dx <= 4 && dy >= 2 && dy <= 4;
+            return edge || core ? 1 : 0;
+          }
+        }
+        return null;
+      };
+      let out = '';
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+        const f = finder(x, y);
+        if ((f === null ? rnd() > 0.52 : f === 1)) out += `<rect x="${x}" y="${y}" width="1" height="1"/>`;
+      }
+      $('heroQr').innerHTML = out;
+    })();
+
+    const heroStates = [
+      { s: 'safe', icon: 'check', title: 'Verified merchant', detail: 'dmart.retail@icici matches its signed on-chain record.' },
+      { s: 'scam', icon: 'alert', title: 'Scam: collect request trap', detail: 'This code asks you to approve a payment out of your account.' },
+    ];
+    let heroI = 0;
+    function setHero(i) {
+      const st = heroStates[i];
+      $('heroScanner').dataset.state = st.s;
+      $('heroIcon').innerHTML = `<use href="#i-${st.icon}"/>`;
+      $('heroTitle').textContent = st.title;
+      $('heroDetail').textContent = st.detail;
+    }
+    if (!reduceMotion) setInterval(() => { heroI = (heroI + 1) % heroStates.length; setHero(heroI); }, 3200);
+
+    /* ================= Console logic ================= */
+    let camStream = null, camTimer = null;
 
     function playAlertBeep() {
-      if (!document.getElementById('soundAlertToggle').checked) return;
+      if (!$('soundAlertToggle').checked) return;
       try {
         const ctx = new (window.AudioContext || window.webkitAudioContext)();
         [880, 660, 880].forEach((freq, idx) => {
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.type = 'sawtooth';
-          osc.frequency.value = freq;
-          gain.gain.value = 0.08;
-          osc.connect(gain);
-          gain.connect(ctx.destination);
-          osc.start(ctx.currentTime + idx * 0.16);
-          osc.stop(ctx.currentTime + idx * 0.16 + 0.13);
+          const osc = ctx.createOscillator(), gain = ctx.createGain();
+          osc.type = 'sawtooth'; osc.frequency.value = freq; gain.gain.value = 0.08;
+          osc.connect(gain); gain.connect(ctx.destination);
+          osc.start(ctx.currentTime + idx * 0.16); osc.stop(ctx.currentTime + idx * 0.16 + 0.13);
         });
       } catch (e) {}
     }
 
     function switchTab(name, btn) {
-      document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
-      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-      document.getElementById('tab-' + name).classList.add('active');
-      btn.classList.add('active');
+      document.querySelectorAll('.panel').forEach((p) => p.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
+      $('tab-' + name).classList.add('active');
+      if (btn) btn.classList.add('active');
       if (name === 'chain') loadBlockchain();
     }
 
+    function countTo(el, to) {
+      const from = parseInt(el.textContent.replace(/\D/g, ''), 10) || 0;
+      to = Number(to) || 0;
+      if (reduceMotion || from === to) { el.textContent = to.toLocaleString('en-IN'); return; }
+      const t0 = performance.now(), dur = 800;
+      (function tick(t) {
+        const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+        el.textContent = Math.round(from + (to - from) * e).toLocaleString('en-IN');
+        if (k < 1) requestAnimationFrame(tick);
+      })(t0);
+    }
+
     async function refreshStats() {
-      const res = await fetch('/api/stats');
-      const s = await res.json();
-      document.getElementById('kpiTx').textContent = s.total_transactions;
-      document.getElementById('kpiFraud').textContent = s.fraud_transactions;
-      document.getElementById('kpiQr').textContent = s.total_qr_scans;
-      document.getElementById('kpiScamQr').textContent = s.scam_qr_alerts;
-      document.getElementById('kpiBlocks').textContent = s.blockchain_blocks;
-      const badge = document.getElementById('chainStatusBadge');
+      const s = await api('/api/stats');
+      if (!s) return;
+      countTo($('kpiTx'), s.total_transactions);
+      countTo($('kpiFraud'), s.fraud_transactions);
+      countTo($('kpiQr'), s.total_qr_scans);
+      countTo($('kpiScamQr'), s.scam_qr_alerts);
+      countTo($('kpiBlocks'), s.blockchain_blocks);
+      const badge = $('chainStatusBadge');
       if (s.blockchain_valid) {
-        badge.className = 'badge ok';
-        badge.textContent = `⛓️ Blockchain Valid (${s.blockchain_blocks} blocks)`;
+        badge.className = 'pill ok';
+        badge.innerHTML = `<span class="dot"></span>Ledger valid · ${esc(s.blockchain_blocks)} blocks`;
       } else {
-        badge.className = 'badge bad';
-        badge.textContent = '🚨 BLOCKCHAIN TAMPER DETECTED!';
+        badge.className = 'pill bad';
+        badge.innerHTML = `<span class="dot"></span>Ledger tampered`;
       }
     }
 
     async function loadSamples() {
-      const res = await fetch('/api/sample-qrs');
-      const data = await res.json();
-      const grid = document.getElementById('sampleQrGrid');
-      grid.innerHTML = data.samples.map(s => `
+      const data = await api('/api/sample-qrs');
+      if (!data) return;
+      $('sampleQrGrid').innerHTML = data.samples.map((s, i) => `
         <div class="sample-card">
-          <img src="/api/sample-qrs/${s.filename}" alt="${s.title}" />
-          <div class="title">${s.title}</div>
-          <button class="btn ${s.category === 'SCAM' ? 'btn-danger' : 'btn-safe'}" style="width:100%; padding:6px 10px; font-size:0.78rem;"
-            onclick='analyzePayload(${JSON.stringify(s.payload)})'>Scan QR</button>
-        </div>
-      `).join('');
+          <img src="/api/sample-qrs/${encodeURIComponent(s.filename)}" alt="${esc(s.title)}" />
+          <div class="t">${esc(s.title)}</div>
+          <span class="tag ${s.category === 'SCAM' ? 'scam' : 'legit'}">${s.category === 'SCAM' ? 'Scam example' : 'Genuine example'}</span>
+          <button class="btn btn-sm ${s.category === 'SCAM' ? 'btn-danger' : 'btn-safe'}" style="width:100%" data-i="${i}">Scan this QR</button>
+        </div>`).join('');
+      $('sampleQrGrid').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => analyzePayload(data.samples[+b.dataset.i].payload)));
     }
 
+    const skeleton = '<div class="skeleton" aria-label="Analyzing"></div>';
+
     function renderQrResult(r) {
-      if (r.verdict === 'SCAM_QR') playAlertBeep();
-      const parsed = r.parsed || {};
-      const box = document.getElementById('qrResultContainer');
-      box.innerHTML = `
-        <div class="alert-box alert-${r.alert_level}">
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-            <strong style="font-size:1.05rem;">${r.verdict.replace('_', ' ')}</strong>
-            <span class="badge">Threat Score: ${r.threat_score}/100</span>
+      const scam = r.verdict === 'SCAM_QR';
+      if (scam) playAlertBeep();
+      const p = r.parsed || {};
+      const score = Math.round(Number(r.threat_score) || 0);
+      const label = scam ? 'Scam QR' : r.verdict === 'SUSPICIOUS_QR' ? 'Suspicious QR' : 'Looks safe';
+      $('qrResultContainer').innerHTML = `
+        <div class="result ${esc(r.alert_level)}">
+          <div class="res-top">
+            <div class="gauge" style="--p:${score}"><b>${score}</b></div>
+            <div>
+              <div class="res-title">${icon(scam ? 'alert' : r.verdict === 'SUSPICIOUS_QR' ? 'alert' : 'check')}${esc(label)}</div>
+              <div class="res-sub">${esc(r.alert_banner)}</div>
+            </div>
           </div>
-          <p style="margin-top:8px; font-weight:600;">${r.alert_banner}</p>
-          <div style="margin-top:10px; font-size:0.85rem; display:grid; gap:4px;">
-            <div><strong>Payee VPA:</strong> <code>${parsed.vpa || 'None (Non-UPI / URL)'}</code></div>
-            <div><strong>Payee Name:</strong> ${parsed.payee_name || 'N/A'}</div>
-            <div><strong>Amount:</strong> ${parsed.amount != null ? '₹' + parsed.amount : 'User-entered'}</div>
-            <div><strong>ML Scam Probability:</strong> ${r.ml_scam_probability}%</div>
-            <div><strong>Blockchain Status:</strong> <code>${r.blockchain_status}</code> ${r.blockchain_block_index != null ? '(Block #' + r.blockchain_block_index + ')' : ''}</div>
-            <div><strong>Raw Payload:</strong> <code>${r.raw_payload}</code></div>
+          <div class="body">
+            <dl class="facts">
+              <dt>Payee ID</dt><dd><code>${esc(p.vpa || 'None (not a UPI payment link)')}</code></dd>
+              <dt>Payee name</dt><dd>${esc(p.payee_name || 'Not provided')}</dd>
+              <dt>Amount</dt><dd>${p.amount != null ? '₹' + esc(p.amount) : 'Entered by you'}</dd>
+              <dt>Scam chance</dt><dd>${esc(r.ml_scam_probability)}% (model estimate)</dd>
+              <dt>Ledger</dt><dd><code>${esc(r.blockchain_status)}</code>${r.blockchain_block_index != null ? ' · block ' + esc(r.blockchain_block_index) : ''}</dd>
+              <dt>Raw text</dt><dd><code>${esc(r.raw_payload)}</code></dd>
+            </dl>
+            <ul class="reasons">${(r.reasons || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
           </div>
-          <ul class="reasons">${(r.reasons || []).map(x => `<li>${x}</li>`).join('')}</ul>
-        </div>
-      `;
+        </div>`;
       refreshStats();
     }
 
     async function analyzePayload(payload) {
-      document.getElementById('qrPayloadInput').value = payload;
-      const res = await fetch('/api/scan-qr', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ payload })
-      });
-      const data = await res.json();
-      if (data.error) return alert(data.error);
+      $('qrPayloadInput').value = payload;
+      $('qrResultContainer').innerHTML = skeleton;
+      const data = await postJson('/api/scan-qr', { payload });
+      if (!data) { resetQrEmpty(); return; }
       renderQrResult(data);
+      if (innerWidth < 980) $('qrResultContainer').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+    function resetQrEmpty() {
+      $('qrResultContainer').innerHTML = '<div class="empty"><div class="ring"><svg class="i"><use href="#i-qr"/></svg></div><p>Scan a code, upload an image, or click a sample.<br>Your verdict will show up here.</p></div>';
     }
 
     function scanTextQR() {
-      const payload = document.getElementById('qrPayloadInput').value.trim();
-      if (!payload) return alert('Paste a UPI URI or QR payload first.');
+      const payload = $('qrPayloadInput').value.trim();
+      if (!payload) return toast('Paste a UPI link or QR text first.', 'error');
       analyzePayload(payload);
     }
 
     async function scanUploadedQR() {
-      const fileInput = document.getElementById('qrFileInput');
-      if (!fileInput.files.length) return alert('Select a QR code image first.');
-      const formData = new FormData();
-      formData.append('file', fileInput.files[0]);
-      const res = await fetch('/api/scan-qr', { method: 'POST', body: formData });
-      const data = await res.json();
-      if (data.error) return alert(data.error);
+      const f = $('qrFileInput');
+      if (!f.files.length) return toast('Choose a QR image first.', 'error');
+      const fd = new FormData(); fd.append('file', f.files[0]);
+      $('qrResultContainer').innerHTML = skeleton;
+      const data = await api('/api/scan-qr', { method: 'POST', body: fd });
+      if (!data) { resetQrEmpty(); return; }
       renderQrResult(data);
     }
 
     async function startCamera() {
-      const video = document.getElementById('qrVideo');
-      const canvas = document.getElementById('qrCanvas');
-      const status = document.getElementById('camStatus');
+      const video = $('qrVideo'), canvas = $('qrCanvas'), status = $('camStatus');
       try {
         camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
-        video.srcObject = camStream;
-        video.style.display = 'block';
-        await video.play();
-        status.textContent = 'Camera active — hold a QR code steady in front of the lens...';
-        const ctx = canvas.getContext('2d');
+        video.srcObject = camStream; video.style.display = 'block'; await video.play();
+        status.textContent = 'Camera is on. Hold the QR code steady in front of the lens.';
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
         camTimer = setInterval(() => {
           if (video.readyState !== video.HAVE_ENOUGH_DATA || typeof jsQR === 'undefined') return;
-          canvas.width = video.videoWidth;
-          canvas.height = video.videoHeight;
+          canvas.width = video.videoWidth; canvas.height = video.videoHeight;
           ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-          const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-          const code = jsQR(imgData.data, imgData.width, imgData.height);
-          if (code && code.data) {
-            status.textContent = 'QR decoded from camera! Analyzing...';
-            stopCamera();
-            analyzePayload(code.data);
-          }
+          const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          const code = jsQR(img.data, img.width, img.height);
+          if (code && code.data) { status.textContent = 'QR code found. Analyzing…'; stopCamera(); analyzePayload(code.data); }
         }, 300);
       } catch (err) {
         status.textContent = 'Camera unavailable or permission denied: ' + err.message;
       }
     }
-
     function stopCamera() {
       if (camTimer) { clearInterval(camTimer); camTimer = null; }
-      if (camStream) { camStream.getTracks().forEach(t => t.stop()); camStream = null; }
-      document.getElementById('qrVideo').style.display = 'none';
+      if (camStream) { camStream.getTracks().forEach((t) => t.stop()); camStream = null; }
+      $('qrVideo').style.display = 'none';
     }
 
     function fillTxPreset(type) {
-      if (type === 'fraud') {
-        document.getElementById('txAmount').value = 48500;
-        document.getElementById('txFreq').value = 11.5;
-        document.getElementById('txLoc').value = '1';
-        document.getElementById('txHour').value = 2;
-        document.getElementById('txDev').value = '1';
-        document.getElementById('txFail').value = 4;
-        document.getElementById('txAge').value = 14;
-        document.getElementById('txRisk').value = '3';
-        document.getElementById('txVpa').value = 'kyc.update.sbi@ybl';
-      } else {
-        document.getElementById('txAmount').value = 640;
-        document.getElementById('txFreq').value = 1.2;
-        document.getElementById('txLoc').value = '0';
-        document.getElementById('txHour').value = 15;
-        document.getElementById('txDev').value = '0';
-        document.getElementById('txFail').value = 0;
-        document.getElementById('txAge').value = 720;
-        document.getElementById('txRisk').value = '1';
-        document.getElementById('txVpa').value = 'dmart.retail@icici';
-      }
+      const v = type === 'fraud'
+        ? { txAmount: 48500, txFreq: 11.5, txLoc: '1', txHour: 2, txDev: '1', txFail: 4, txAge: 14, txRisk: '3', txVpa: 'kyc.update.sbi@ybl' }
+        : { txAmount: 640, txFreq: 1.2, txLoc: '0', txHour: 15, txDev: '0', txFail: 0, txAge: 720, txRisk: '1', txVpa: 'dmart.retail@icici' };
+      Object.entries(v).forEach(([k, val]) => { $(k).value = val; });
+      toast(type === 'fraud' ? 'Risky example loaded. Now run the check.' : 'Genuine example loaded. Now run the check.', 'ok');
     }
 
     async function submitTransaction() {
       const payload = {
-        amount: parseFloat(document.getElementById('txAmount').value),
-        time_frequency: parseFloat(document.getElementById('txFreq').value),
-        location_mismatch: parseInt(document.getElementById('txLoc').value, 10),
-        tx_hour: parseInt(document.getElementById('txHour').value, 10),
-        device_changed: parseInt(document.getElementById('txDev').value, 10),
-        failed_attempts: parseInt(document.getElementById('txFail').value, 10),
-        account_age_days: parseInt(document.getElementById('txAge').value, 10),
-        merchant_risk_level: parseInt(document.getElementById('txRisk').value, 10),
-        vpa: document.getElementById('txVpa').value.trim(),
+        amount: parseFloat($('txAmount').value),
+        time_frequency: parseFloat($('txFreq').value),
+        location_mismatch: parseInt($('txLoc').value, 10),
+        tx_hour: parseInt($('txHour').value, 10),
+        device_changed: parseInt($('txDev').value, 10),
+        failed_attempts: parseInt($('txFail').value, 10),
+        account_age_days: parseInt($('txAge').value, 10),
+        merchant_risk_level: parseInt($('txRisk').value, 10),
+        vpa: $('txVpa').value.trim(),
       };
-      const res = await fetch('/api/predict', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-      const r = await res.json();
-      if (r.error) return alert(r.error);
-      if (r.verdict === 'FRAUDULENT') playAlertBeep();
-      document.getElementById('txResultContainer').innerHTML = `
-        <div class="alert-box alert-${r.alert_level}">
-          <div style="display:flex; justify-content:space-between; align-items:center;">
-            <strong style="font-size:1.1rem;">${r.verdict === 'FRAUDULENT' ? '🚨 FRAUDULENT TRANSACTION' : '✅ GENUINE TRANSACTION'}</strong>
-            <span class="badge">Risk Score: ${r.risk_score}/100</span>
+      $('txResultContainer').innerHTML = skeleton;
+      const r = await postJson('/api/predict', payload);
+      if (!r) { $('txResultContainer').innerHTML = '<div class="empty"><p>No result. Check the details and try again.</p></div>'; return; }
+      const bad = r.verdict === 'FRAUDULENT';
+      if (bad) playAlertBeep();
+      const score = Math.round(Number(r.risk_score) || 0);
+      $('txResultContainer').innerHTML = `
+        <div class="result ${esc(r.alert_level)}">
+          <div class="res-top">
+            <div class="gauge" style="--p:${score}"><b>${score}</b></div>
+            <div>
+              <div class="res-title">${icon(bad ? 'alert' : 'check')}${bad ? 'Likely fraud' : 'Looks genuine'}</div>
+              <div class="res-sub">Risk score ${score} out of 100</div>
+            </div>
           </div>
-          <div style="margin-top:10px; font-size:0.86rem; display:grid; gap:4px;">
-            <div><strong>Transaction ID:</strong> <code>${r.tx_id}</code></div>
-            <div><strong>Random Forest Fraud Probability:</strong> ${r.rf_probability}%</div>
-            <div><strong>Isolation Forest Anomaly Score:</strong> ${r.anomaly_score}% (${r.zero_day_anomaly ? 'Outlier!' : 'Normal'})</div>
-            <div><strong>Blockchain Anchor:</strong> ${r.blockchain_anchored ? `Block #${r.blockchain_block_index} (<code>${r.blockchain_hash}</code>)` : 'Not required (Genuine)'}</div>
+          <div class="body">
+            <dl class="facts">
+              <dt>Transaction</dt><dd><code>${esc(r.tx_id)}</code></dd>
+              <dt>Fraud chance</dt><dd>${esc(r.rf_probability)}% (Random Forest)</dd>
+              <dt>Unusual pattern</dt><dd>${esc(r.anomaly_score)}% · ${r.zero_day_anomaly ? 'Outlier, unlike normal payments' : 'Normal'}</dd>
+              <dt>Ledger</dt><dd>${r.blockchain_anchored ? `Recorded in block ${esc(r.blockchain_block_index)} <code>${esc(r.blockchain_hash)}</code>` : 'Not needed for a genuine payment'}</dd>
+            </dl>
+            <ul class="reasons">${(r.reasons || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
           </div>
-          <ul class="reasons">${r.reasons.map(x => `<li>${x}</li>`).join('')}</ul>
-        </div>
-      `;
+        </div>`;
       refreshStats();
     }
 
     async function loadBlockchain() {
-      const res = await fetch('/api/blockchain');
-      const data = await res.json();
-      const body = document.getElementById('chainTableBody');
-      body.innerHTML = data.chain.slice().reverse().map(b => `
+      const data = await api('/api/blockchain');
+      if (!data) return;
+      $('chainTableBody').innerHTML = data.chain.slice().reverse().map((b) => `
         <tr>
-          <td><strong>#${b.index}</strong></td>
-          <td><span class="badge">${b.event_type}</span></td>
-          <td>${b.timestamp.replace('T', ' ').slice(0, 19)}</td>
-          <td><code>${JSON.stringify(b.payload).slice(0, 95)}</code></td>
-          <td><code>${b.hash.slice(0, 20)}...</code></td>
-        </tr>
-      `).join('');
-      const vOut = document.getElementById('chainVerifyOut');
+          <td><strong>#${esc(b.index)}</strong></td>
+          <td><span class="chip">${esc(b.event_type)}</span></td>
+          <td>${esc(String(b.timestamp).replace('T', ' ').slice(0, 19))}</td>
+          <td><code>${esc(JSON.stringify(b.payload).slice(0, 95))}</code></td>
+          <td><code>${esc(b.hash.slice(0, 20))}…</code></td>
+        </tr>`).join('');
+      const v = $('chainVerifyOut');
       if (data.valid) {
-        vOut.innerHTML = `<div class="alert-box alert-SAFE">✅ Cryptographic Chain Verification Passed (${data.block_count} blocks, difficulty ${data.difficulty}).</div>`;
+        v.innerHTML = `<div class="result SAFE"><div class="res-title">${icon('check')}Ledger verified</div><div class="res-sub">${esc(data.block_count)} blocks checked. Every hash matches.</div></div>`;
       } else {
-        vOut.innerHTML = `<div class="alert-box alert-CRITICAL">🚨 CHAIN INTEGRITY COMPROMISED! ${data.errors.map(e => `Block #${e.block_index}: ${e.error}`).join('<br>')}</div>`;
+        v.innerHTML = `<div class="result CRITICAL"><div class="res-title">${icon('alert')}Ledger has been tampered with</div><ul class="reasons">${data.errors.map((e) => `<li>Block ${esc(e.block_index)}: ${esc(e.error)}</li>`).join('')}</ul></div>`;
       }
       refreshStats();
     }
 
     async function registerMerchant() {
-      const vpa = document.getElementById('regVpa').value.trim();
-      const merchant_name = document.getElementById('regName').value.trim();
-      const mcc = document.getElementById('regMcc').value.trim();
-      const res = await fetch('/api/blockchain/register-merchant', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ vpa, merchant_name, mcc })
-      });
-      const r = await res.json();
-      if (r.error) return alert(r.error);
-      document.getElementById('regMerchantOut').innerHTML = `
-        <div class="alert-box alert-SAFE">
-          <strong>✅ Merchant Attested in Block #${r.block.index}</strong><br>
-          <img src="${r.qr_image_base64}" style="width:120px; background:#fff; padding:4px; border-radius:6px; margin-top:8px;" /><br>
-          <code>${r.signed_upi_uri}</code>
-        </div>
-      `;
+      const r = await postJson('/api/blockchain/register-merchant', { vpa: $('regVpa').value.trim(), merchant_name: $('regName').value.trim(), mcc: $('regMcc').value.trim() });
+      if (!r) return;
+      $('regMerchantOut').innerHTML = `
+        <div class="result SAFE">
+          <div class="res-title">${icon('check')}Recorded in block ${esc(r.block.index)}</div>
+          <div class="body" style="margin-top:10px">
+            <img src="${esc(r.qr_image_base64)}" alt="Signed merchant QR" style="width:132px;background:#fff;padding:6px;border-radius:12px" />
+            <p style="margin-top:8px"><code>${esc(r.signed_upi_uri)}</code></p>
+          </div>
+        </div>`;
+      toast('Merchant registered on the ledger.', 'ok');
       loadBlockchain();
     }
 
     async function blacklistVpa() {
-      const vpa = document.getElementById('blkVpa').value.trim();
-      const reason = document.getElementById('blkReason').value.trim();
-      const res = await fetch('/api/blockchain/blacklist', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ vpa, reason })
-      });
-      const r = await res.json();
-      if (r.error) return alert(r.error);
+      const r = await postJson('/api/blockchain/blacklist', { vpa: $('blkVpa').value.trim(), reason: $('blkReason').value.trim() });
+      if (!r) return;
+      toast('Added to the scam registry.', 'ok');
       loadBlockchain();
     }
-
     async function tamperBlockDemo() {
-      await fetch('/api/blockchain/tamper-demo', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ block_index: 1 })
-      });
+      const r = await postJson('/api/blockchain/tamper-demo', { block_index: 1 });
+      if (r) toast('Block 1 was altered. Watch the ledger check fail.', 'error');
       loadBlockchain();
     }
-
     async function resetChainDemo() {
-      await fetch('/api/blockchain/reset', { method: 'POST' });
+      const r = await api('/api/blockchain/reset', { method: 'POST' });
+      if (r) toast('Ledger reset to a clean state.', 'ok');
       loadBlockchain();
     }
 
+    /* ================= Help content ================= */
+    const HELP = [
+      { cat: 'Start here', q: 'What does UPI Fraud Shield do?', a: `
+        <p>It helps you decide whether a payment is safe <strong>before</strong> you send money. It has three tools:</p>
+        <ul><li><strong>QR scanner</strong> checks a UPI QR code for scam signs.</li><li><strong>Transaction check</strong> scores a payment for fraud risk.</li><li><strong>Ledger and tamper lab</strong> keeps a tamper-proof list of reported scams and verified merchants.</li></ul>` },
+      { cat: 'Start here', q: 'How do I check a QR code in under a minute?', a: `
+        <ul><li>Open <strong>Console</strong> and stay on the <strong>QR scanner</strong> tab.</li><li>Choose one way to give it the code: camera, an image upload, or pasted text.</li><li>Read the verdict on the right. A score under 35 is usually safe, higher scores need care (see “Reading a verdict”).</li></ul>
+        <p>No code handy? Click <strong>Scan this QR</strong> on any sample to see how a scam and a genuine code look.</p>` },
+      { cat: 'Start here', q: 'Is any of my money or data touched?', a: `<p>No. The tool only analyzes the text inside a QR code or the details you type in. It never moves money and never asks for your UPI PIN.</p>` },
+
+      { cat: 'QR scanner', q: 'Three ways to scan a QR code', a: `
+        <dl><dt>Camera</dt><dd>Click <strong>Start camera</strong>, allow access, and hold the code steady. It stops by itself as soon as a code is read.</dd>
+        <dt>Upload</dt><dd>Pick a PNG or JPG screenshot or photo, then click <strong>Scan image</strong>. Clear, well-lit images decode best.</dd>
+        <dt>Paste text</dt><dd>Paste a link that starts with <code>upi://</code> (or any web link from a QR) and click <strong>Analyze payload</strong>.</dd></dl>` },
+      { cat: 'QR scanner', q: 'What is the siren option?', a: `<p>With <strong>Play siren on scam</strong> ticked, a short alarm plays when a scam QR or fraudulent payment is found. Untick it to stay silent. Some browsers only allow sound after you have clicked something on the page.</p>` },
+      { cat: 'QR scanner', q: 'What kinds of scam QR codes are caught?', a: `
+        <ul><li><strong>Collect-request traps:</strong> a code that makes <em>you</em> pay or approve a request while promising a refund, cashback or prize.</li>
+        <li><strong>Phishing links:</strong> a code that opens a website or app download instead of a payment screen.</li>
+        <li><strong>Sticker swaps:</strong> a fake code pasted over a shop’s real one, often copying a trusted brand name.</li>
+        <li><strong>Known scams:</strong> payee IDs and codes already reported and stored on the ledger.</li></ul>` },
+
+      { cat: 'Reading results', q: 'Reading a verdict', a: `
+        <dl><dt>Looks safe</dt><dd>Low threat score, no ledger match. Still check the payee name before paying.</dd>
+        <dt>Suspicious</dt><dd>Some warning signs. Confirm the payee another way, for example by asking the shop to read out their UPI ID.</dd>
+        <dt>Scam</dt><dd>High threat score or a ledger match. Do not pay. Close the QR and report the ID in the ledger tab.</dd></dl>` },
+      { cat: 'Reading results', q: 'Threat score vs scam chance. What is the difference?', a: `
+        <p>The <strong>threat score</strong> (0–100, the ring) is the overall judgement. It combines the model’s <strong>scam chance</strong> with hard checks such as ledger matches, missing signatures and suspicious wording. The scam chance alone is just the model’s estimate.</p>` },
+      { cat: 'Reading results', q: 'What do the reasons list mean?', a: `<p>Each bullet is one thing that raised or lowered the risk, in plain words. They are there so you can judge for yourself, not just trust a number.</p>` },
+      { cat: 'Reading results', q: 'Why did a genuine-looking payment get flagged?', a: `<p>Unusual combinations, like a large amount at 2 a.m. from a new device, look like fraud even when you are the real owner. Treat a flag as a prompt to double-check. It is not an accusation.</p>` },
+
+      { cat: 'Transaction check', q: 'What does each field mean?', a: `
+        <dl>
+        <dt>Amount (₹)</dt><dd>How much is being sent. Very large amounts raise risk.</dd>
+        <dt>Payments per hour</dt><dd>How fast payments are happening. Bursts can mean someone is draining an account.</dd>
+        <dt>Location</dt><dd>Whether the payment came from somewhere other than where you usually pay.</dd>
+        <dt>Hour of day</dt><dd>0–23 in 24-hour time. Late-night payments are less common and score higher.</dd>
+        <dt>Device</dt><dd>Known device or a new one. New devices are a common sign of account takeover.</dd>
+        <dt>Failed PIN attempts</dt><dd>Wrong PINs shortly before a payment can mean someone is guessing.</dd>
+        <dt>Account age (days)</dt><dd>Brand-new accounts are used more often for fraud.</dd>
+        <dt>Who is being paid</dt><dd>Verified merchant, another person, or unverified/high risk.</dd>
+        <dt>Payee UPI ID</dt><dd>Optional. If given, it is checked against the scam registry.</dd></dl>` },
+      { cat: 'Transaction check', q: 'What do the two fraud models do?', a: `
+        <dl><dt>Random Forest</dt><dd>Learns from many past payments which patterns were fraud. It gives the <strong>fraud chance</strong>. It was trained with SMOTE, a method that balances the data so rare fraud cases are not drowned out by normal ones.</dd>
+        <dt>Isolation Forest</dt><dd>Looks for payments that are simply <em>different</em> from normal, even if no one has seen that trick before. It gives the <strong>unusual pattern</strong> score and can flag brand-new kinds of fraud.</dd></dl>` },
+      { cat: 'Transaction check', q: 'What do the example buttons do?', a: `<p><strong>Load a genuine example</strong> and <strong>Load a risky example</strong> fill the whole form with typical values so you can compare results. You can edit any field afterwards.</p>` },
+
+      { cat: 'Ledger', q: 'What is the ledger and why does it matter?', a: `
+        <p>A ledger is a chain of records where each block contains a fingerprint (hash) of the one before it. Change any old record and every fingerprint after it stops matching, so tampering is easy to spot. Scam reports and verified merchants are stored here so nobody can quietly delete a warning.</p>` },
+      { cat: 'Ledger', q: 'How do I register a verified merchant?', a: `
+        <ul><li>Open <strong>Ledger and tamper lab</strong>.</li><li>Enter the merchant’s UPI ID, business name and category code (5411 is groceries).</li><li>Click <strong>Register on ledger</strong>. You get a signed QR code. If someone later pastes a different code over it, the signature will not match.</li></ul>` },
+      { cat: 'Ledger', q: 'How do I report a scam ID?', a: `<p>Enter the UPI ID and a short reason, then click <strong>Blacklist this ID</strong>. Future scans and transaction checks will flag it immediately.</p>` },
+      { cat: 'Ledger', q: 'What is the tamper lab?', a: `<p><strong>Tamper with block 1</strong> secretly edits an old record. The ledger check then fails and the badge at the top turns red, showing how tampering is detected. Click <strong>Reset ledger</strong> to restore a clean chain. This is a demo, so reset removes the demo records.</p>` },
+
+      { cat: 'Stay safe', q: 'Habits that stop most UPI scams', a: `
+        <ul><li>You <strong>never</strong> need your UPI PIN to receive money. If a screen asks for the PIN, you are paying.</li>
+        <li>Refunds, cashback and prizes never require you to scan or approve anything.</li>
+        <li>Check the payee name on screen matches the shop before you confirm.</li>
+        <li>Be wary of a QR sticker that looks pasted over another one.</li>
+        <li>Banks do not ask for KYC fees through a QR code or a link.</li></ul>` },
+      { cat: 'Stay safe', q: 'I think I have been scammed. What now?', a: `<p>Call your bank immediately and ask them to block the payment. Report it on the national cyber crime portal or call 1930. Then add the scammer’s UPI ID to the ledger here to warn others.</p>` },
+
+      { cat: 'Troubleshooting', q: 'The camera will not start', a: `
+        <ul><li>Allow camera access when the browser asks. If you clicked Block, use the lock icon in the address bar to allow it again.</li><li>Cameras need a secure page. Use <code>localhost</code> or HTTPS.</li><li>Close other apps using the camera.</li><li>Fall back to uploading a screenshot of the code.</li></ul>` },
+      { cat: 'Troubleshooting', q: 'My image could not be decoded', a: `<p>Use a sharp image with the whole code in frame and a clear border around it. Avoid glare and heavy crops. If it still fails, paste the link text instead.</p>` },
+      { cat: 'Troubleshooting', q: 'The page says it cannot reach the server', a: `<p>The front end needs the Flask app running. From the project folder run <code>python -m backend.app</code> and reload. The page expects the API on the same address.</p>` },
+
+      { cat: 'Glossary', q: 'Plain-language glossary', a: `
+        <dl>
+        <dt>UPI</dt><dd>Unified Payments Interface, India’s instant bank-to-bank payment system.</dd>
+        <dt>UPI ID (VPA)</dt><dd>Your payment address, like <code>name@bank</code>.</dd>
+        <dt>UPI link</dt><dd>The text inside a payment QR, starting with <code>upi://pay</code>.</dd>
+        <dt>Collect request</dt><dd>A request that pulls money <em>from you</em> when approved. Scammers disguise it as a refund.</dd>
+        <dt>Merchant category code</dt><dd>A 4-digit code for the type of business, for example 5411 for grocery stores.</dd>
+        <dt>Hash</dt><dd>A short fingerprint of data. Any change in the data changes the fingerprint.</dd>
+        <dt>Block</dt><dd>One record in the ledger, linked to the one before it.</dd>
+        <dt>Anomaly</dt><dd>A payment that looks very different from normal behaviour.</dd></dl>` },
+    ];
+
+    const cats = ['All', ...Array.from(new Set(HELP.map((h) => h.cat)))];
+    let helpCat = 'All';
+    function renderHelp() {
+      const term = $('helpSearch').value.trim().toLowerCase();
+      const items = HELP.filter((h) => (helpCat === 'All' || h.cat === helpCat) && (!term || (h.q + ' ' + h.a.replace(/<[^>]+>/g, ' ')).toLowerCase().includes(term)));
+      $('faq').innerHTML = items.length
+        ? items.map((h) => `<details class="q"${term && items.length <= 3 ? ' open' : ''}><summary>${icon('chev').replace('class="i"', 'class="i chev"')}<span>${h.q}</span><span class="cat">${h.cat}</span></summary><div class="ans">${h.a}</div></details>`).join('')
+        : '<div class="none">No help topics match that search. Try a shorter word.</div>';
+    }
+    $('helpChips').innerHTML = cats.map((c) => `<button class="chip-btn${c === 'All' ? ' active' : ''}" data-c="${c}">${c}</button>`).join('');
+    $('helpChips').addEventListener('click', (e) => {
+      const b = e.target.closest('.chip-btn'); if (!b) return;
+      helpCat = b.dataset.c;
+      $('helpChips').querySelectorAll('.chip-btn').forEach((x) => x.classList.toggle('active', x === b));
+      renderHelp();
+    });
+    $('helpSearch').addEventListener('input', renderHelp);
+    renderHelp();
+
+    /* ================= Init ================= */
     refreshStats();
     loadSamples();
   </script>
